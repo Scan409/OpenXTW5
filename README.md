@@ -14,9 +14,10 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
 
 - **Native Windows WinUSB (`windows-sys`)**: Talks directly to the XTW-5 USB interface (`{F1347262-9770-2022-1013-103410341034}`) on Windows 10/11 — no Zadig, `libusb`, or external runtime DLLs required.
 - **Full 25-Series SPI Flash Workflow**:
-  - **Detect** (JEDEC ID auto-identification with generic fallback if not in DB)
+  - **Detect**: JEDEC ID auto-identification (with generic capacity inference if not in DB) and a safety warning when a JEDEC ID matches both `1.8V` and `3.3V` variants in the DB
   - **Read**, **Blank Check**, **Chip Erase**, **Write**, **Verify**, and **Stop** (cancel mid-operation)
   - **Customizable Auto Flash**: Individual checkboxes for **Erase**, **Blank**, **Write**, **Verify**, and **Skip 0xFF (Fast)** (automatically restricted to runs where Erase or Blank precedes Write)
+  - **File I/O**: Opens raw binary images (`.bin`, `.rom`, `.cap`) and saves dumps as `.bin`
 - **SOP8 Clip Stability**:
   - Selectable SPI clock: `9 MHz`, `4.5 MHz`, `2.25 MHz (SOP8)`, `1.125 MHz (SOP8)`
   - Automatic `WinUsb_FlushPipe` and up to 2 chunk retries on transient read/write errors
@@ -26,24 +27,36 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
 - **Modern Bilingual UI**:
   - DPI-independent custom vector icon toolbar (`egui`)
   - **Dark / Light** theme toggle and live **English / 한국어** switching
-- **XTW-5 Chip Database Support**:
-  - Decrypts XTW-5's `data/mdb.yg` (3DES-ECB) at startup, filters to 25-series SPI Flash (**1,418 models across 63 vendors**), and sorts naturally (`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`) with vendor filter and instant search
-  - See the full list in **[Supported Chips (`SUPPORTED_CHIPS.md`)](SUPPORTED_CHIPS.md)**
+- **Integrated Chip DB Manager (`data/mdb.yg`)**:
+  - Decrypts XTW-5's `data/mdb.yg` (3DES-ECB) at startup, filters to 25-series SPI Flash (**1,418 models across 63 vendors** in the bundled DB), and sorts naturally (`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`) with vendor filter and instant model/vendor/JEDEC search
+  - **Add / Edit / Delete (`+ Add` / `Edit` / `Delete`)**: Manage 25-series SPI Flash entries directly inside OpenXTW5 and encrypt/save back to `data/mdb.yg` (preserving non-SPI25 records and creating a one-time `data/mdb.yg.bak` backup on first edit)
+  - **Use Detected ID & Auto Addressing**: Pre-fill JEDEC ID and capacity from a detected chip, select `1.8V` / `3.3V` / `5.0V` voltage and `256 B` / `512 B` page size, with automatic 4-byte addressing (`0x04`) for `>= 32 MB`
+  - *(Direct `data/mdb.yg` editing only — no external-program DB import is included)*
+  - See the bundled chip list in **[Supported Chips (`SUPPORTED_CHIPS.md`)](SUPPORTED_CHIPS.md)**
 
 ## Setup & Usage
 
-1. Download `OpenXTW5-v0.1.1-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
+1. Download `OpenXTW5-v0.2.0-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
    ```text
    OpenXTW5.exe
    data/
    └── mdb.yg
    ```
-   > **Note:** If you build from source, place `data/mdb.yg` next to `OpenXTW5.exe`. Without `data/mdb.yg`, **Detect** still works via generic JEDEC capacity inference.
+   > **Note:** If you build from source, place `data/mdb.yg` next to `OpenXTW5.exe` (or use **`+ Add`** in the app to create a new `data/mdb.yg`). Without `data/mdb.yg`, **Detect** still works via generic JEDEC capacity inference.
 2. Connect your XTW-5 programmer over USB and launch `OpenXTW5.exe` (Windows 10/11 uses the built-in WinUSB driver automatically).
 
 ## Build from Source
 
-`build.rs` embeds `assets/app.rc` / `assets/app.ico` via `x86_64-w64-mingw32-windres`, so `mingw-w64` is required when targeting Windows.
+`windows-sys` is target-gated under `[target.'cfg(windows)'.dependencies]` in `Cargo.toml`. When targeting Windows, `build.rs` auto-detects `rc.exe` (`msvc`) or `x86_64-w64-mingw32-windres` / `windres` (`gnu`) to embed `assets/app.rc` / `assets/app.ico`, and degrades gracefully with a warning if absent.
+
+### Windows Native (MSVC or GNU)
+
+```powershell
+cargo build --release
+```
+
+- **MSVC toolchain** (default on Windows): embeds the icon with `rc.exe` when available, or warns and builds without the icon if absent. Output: `target/release/open-xtw5.exe`.
+- **GNU toolchain** (`x86_64-pc-windows-gnu`): embeds the icon with `x86_64-w64-mingw32-windres` or `windres` when available in `PATH`. Output (with `--target x86_64-pc-windows-gnu`): `target/x86_64-pc-windows-gnu/release/open-xtw5.exe`.
 
 ### WSL / Linux (Cross-Compile to Windows)
 
@@ -56,17 +69,6 @@ cargo build --release --target x86_64-pc-windows-gnu
 
 Output binary: `target/x86_64-pc-windows-gnu/release/open-xtw5.exe`
 
-### Windows Native
-
-Install the GNU Rust target and `mingw-w64` (e.g., via MSYS2 with `x86_64-w64-mingw32-windres` in `PATH`):
-
-```powershell
-rustup target add x86_64-pc-windows-gnu
-cargo build --release --target x86_64-pc-windows-gnu
-```
-
-*(If using the `msvc` toolchain, ensure `x86_64-w64-mingw32-windres` is available in `PATH` for `build.rs`.)*
-
 ## XTW-5 Hardware Protocol Summary
 
 Packets use big-endian length and CRC-16/Modbus:
@@ -77,14 +79,16 @@ Packets use big-endian length and CRC-16/Modbus:
 
 | Opcode | Description | Notes |
 |---|---|---|
-| `0x10..0x12` | Device info | `0x10` model/FW (`BOOT*` indicates bootloader), `0x11` serial, `0x12` HW version |
-| `0x20` | LED / Work state | `0` = idle/OK, `1` = busy, `3` = error |
-| `0x31` | Detect chip | Returns chip family, 3-byte JEDEC ID, and channel status |
-| `0x32` | Chip erase | Init (`0xFF`) → start (`0x00`) → poll (`0x01`) until `0x55` |
-| `0x34` | Read memory | Streams raw Bulk IN bytes; **max 4096 B (4 KB) per request** |
-| `0x35` | Write memory | **1024 B (1 KB) per request** + packet ACK |
-| `0x39` | Set chip params | Type, voltage (`0`=3.3V, `1`=1.8V, `2`=5.0V), flags, page size, capacity |
-| `0x3A` | Set SPI clock | `2` = 9 MHz, `3` = 4.5 MHz, `4` = 2.25 MHz, `5` = 1.125 MHz |
+| `0x10` | Device model / FW (`DEV_INFO`) | `BOOT*` prefix indicates bootloader mode |
+| `0x11` | HW version (`HW_VERSION`) | Null-terminated / trimmed ASCII string |
+| `0x12` | Device serial (`DEV_SERIAL`) | Null-terminated / trimmed ASCII string |
+| `0x20` | LED / Work state (`WORK_STATE`) | `0` = idle/OK, `1` = busy, `3` = error |
+| `0x31` | Detect chip (`DETECT_CHIP`) | Returns chip family, 3-byte JEDEC ID, and channel status |
+| `0x32` | Chip erase (`CHIP_ERASE`) | Init (`0xFF`) → start (`0x00`) → poll (`0x01`) until `0x55` |
+| `0x34` | Read memory (`READ_MEM`) | Streams raw Bulk IN bytes; **max 4096 B (4 KB) per request** |
+| `0x35` | Write memory (`WRITE_MEM`) | **1024 B (1 KB) per request** + packet ACK |
+| `0x39` | Set chip params (`SET_CHIP_PARAMS`) | Type, voltage (`0`=3.3V, `1`=1.8V, `2`=5.0V), flags (`0x04` = 4-byte addr for `>= 32 MB`), page size, capacity |
+| `0x3A` | Set SPI clock (`SET_SPI_SPEED`) | `2` = 9 MHz, `3` = 4.5 MHz, `4` = 2.25 MHz, `5` = 1.125 MHz |
 
 > **WARNING:** **NEVER send read (`0x34`) requests larger than 4096 bytes (4 KB).** Always cap read chunk sizes at `4096` bytes (`4 KB`).
 

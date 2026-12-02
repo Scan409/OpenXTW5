@@ -4,21 +4,17 @@
 pub const STX: u8 = 0x02;
 pub const FLAG_DEFAULT: u8 = 0x01;
 
-#[allow(dead_code)]
 pub mod op {
     pub const DEV_INFO: u8 = 0x10;
     pub const HW_VERSION: u8 = 0x11;
     pub const DEV_SERIAL: u8 = 0x12;
-    pub const FW_STATUS: u8 = 0x13;
     pub const WORK_STATE: u8 = 0x20;
     pub const DETECT_CHIP: u8 = 0x31;
     pub const CHIP_ERASE: u8 = 0x32;
     pub const READ_MEM: u8 = 0x34;
     pub const WRITE_MEM: u8 = 0x35;
-    pub const SOCKET_STATUS: u8 = 0x38;
     pub const SET_CHIP_PARAMS: u8 = 0x39;
     pub const SET_SPI_SPEED: u8 = 0x3A;
-    pub const SET_SPI_DMA: u8 = 0x3C;
 }
 
 const CRC16_TABLE: [u16; 256] = {

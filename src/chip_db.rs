@@ -1,6 +1,6 @@
-//! XTW-5 Chip Database (`data/mdb.yg`) 3DES-ECB decryptor and natural-sorted record parser.
+//! XTW-5 Chip Database (`data/mdb.yg`) 3DES-ECB reader/writer and natural-sorted record manager.
 
-use cipher::{generic_array::GenericArray, BlockDecrypt, KeyInit};
+use cipher::{generic_array::GenericArray, BlockDecrypt, BlockEncrypt, KeyInit};
 use des::TdesEde3;
 use std::cmp::Ordering;
 use std::path::{Path, PathBuf};
@@ -10,6 +10,7 @@ const TDES_KEY: [u8; 24] = [
     0xC3, 0x4A, 0x25, 0x38, 0xD6, 0x50, 0x23, 0x6F,
     0xBB, 0x51, 0x0F, 0x6A, 0x52, 0x4C, 0x69, 0xA7,
 ];
+const HEADER_MAGIC: u32 = 0x55AA_AA55;
 const HEADER_SIZE: usize = 128;
 const RECORD_SIZE: usize = 96;
 
@@ -21,19 +22,134 @@ pub struct ChipRecord {
     pub page_size: u16,
     pub voltage_mv: u16,
     pub chip_type: u8, // 1=25 FLASH, 2=24 EEPROM, 4=AT45, 8=93/NAND
-    pub p1: u8,        // flags[5]
+    pub p1: u8,        // flags[5]: 0x04 = 4-byte addressing (>= 32MB)
     pub p2: u8,        // flags[6]
     pub jedec: Option<[u8; 3]>,
+    /// Original 96-byte raw record preserved for round-trip compatibility with XTW-5.exe.
+    raw: [u8; RECORD_SIZE],
 }
 
 impl ChipRecord {
+    /// Construct a new 25-series SPI Flash chip record with validated parameters.
+    pub fn new_spi25(
+        manuf: &str,
+        name: &str,
+        capacity: u32,
+        page_size: u16,
+        voltage_mv: u16,
+        jedec: Option<[u8; 3]>,
+    ) -> Result<Self, String> {
+        let manuf = manuf.trim().to_uppercase();
+        let name = name.trim().to_string();
+        if manuf.is_empty() || name.is_empty() {
+            return Err("Vendor and Model name are required".into());
+        }
+        if manuf.len() > 15 || name.len() > 15 {
+            return Err("Vendor and Model name must be 15 ASCII characters or fewer".into());
+        }
+        if !manuf.bytes().all(|b| (0x20..=0x7E).contains(&b))
+            || !name.bytes().all(|b| (0x20..=0x7E).contains(&b))
+        {
+            return Err("Vendor and Model name must contain printable ASCII characters only".into());
+        }
+        if capacity < 1024 || capacity > 512 * 1024 * 1024 {
+            return Err("Capacity out of valid range (1 KB .. 512 MB)".into());
+        }
+        if page_size == 0 || page_size > 4096 {
+            return Err("Page size out of valid range (1 .. 4096 B)".into());
+        }
+
+        let p1 = if capacity >= 32 * 1024 * 1024 { 0x04 } else { 0x00 };
+        let mut raw = [0u8; RECORD_SIZE];
+        raw[4..8].copy_from_slice(&4096u32.to_le_bytes()); // standard 4KB erase sector
+        raw[27] = 0xFF;
+        raw[28..32].copy_from_slice(&100_000u32.to_le_bytes()); // standard SPI Flash timeout
+        raw[32..64].fill(0xFF);
+
+        let mut rec = Self {
+            manuf,
+            name,
+            capacity,
+            page_size,
+            voltage_mv,
+            chip_type: 1,
+            p1,
+            p2: 0,
+            jedec,
+            raw,
+        };
+        rec.sync_raw();
+        Ok(rec)
+    }
+
+    /// Update editable fields in-place while preserving existing low-level timing bytes.
+    pub fn update_spi25(
+        &mut self,
+        manuf: &str,
+        name: &str,
+        capacity: u32,
+        page_size: u16,
+        voltage_mv: u16,
+        jedec: Option<[u8; 3]>,
+    ) -> Result<(), String> {
+        let validated = Self::new_spi25(manuf, name, capacity, page_size, voltage_mv, jedec)?;
+        self.manuf = validated.manuf;
+        self.name = validated.name;
+        self.capacity = validated.capacity;
+        self.page_size = validated.page_size;
+        self.voltage_mv = validated.voltage_mv;
+        self.jedec = validated.jedec;
+        if capacity >= 32 * 1024 * 1024 {
+            self.p1 = 0x04;
+        } else if self.p1 == 0x04 {
+            self.p1 = 0x00;
+        }
+        self.sync_raw();
+        Ok(())
+    }
+
+    fn sync_raw(&mut self) {
+        self.raw[0..4].copy_from_slice(&self.capacity.to_le_bytes());
+        self.raw[16..20].fill(0);
+        if let Some([m, t, c]) = self.jedec {
+            // mdb.yg stores 3-byte JEDEC reversed as [cap, type, manuf, 0]
+            self.raw[16] = c;
+            self.raw[17] = t;
+            self.raw[18] = m;
+            self.raw[19] = 0;
+        }
+        self.raw[20..22].copy_from_slice(&self.voltage_mv.to_le_bytes());
+        self.raw[22..24].copy_from_slice(&self.page_size.to_le_bytes());
+        self.raw[24] = self.chip_type;
+        self.raw[25] = self.p1;
+        self.raw[26] = self.p2;
+
+        self.raw[64..80].fill(0);
+        let nb = self.name.as_bytes();
+        let nlen = nb.len().min(15);
+        self.raw[64..64 + nlen].copy_from_slice(&nb[..nlen]);
+
+        self.raw[80..96].fill(0);
+        let mb = self.manuf.as_bytes();
+        let mlen = mb.len().min(15);
+        self.raw[80..80 + mlen].copy_from_slice(&mb[..mlen]);
+    }
+
+    pub fn to_raw(&self) -> [u8; RECORD_SIZE] {
+        let mut copy = self.clone();
+        copy.sync_raw();
+        copy.raw
+    }
+
     /// Hardware voltage code for Opcode 0x39 (verified from XTW-5.exe 0x416B2F):
-    /// 0 = 3.3V, 1 = 1.8V, 2 = 5.0V
+    /// 0 = 3.3V, 1 = 1.8V (also safely catches <=2.2V parts like 1.3V Puya), 2 = 5.0V
     pub fn voltage_code(&self) -> u8 {
-        match self.voltage_mv {
-            1800 => 1,
-            5000 => 2,
-            _ => 0,
+        if self.voltage_mv > 0 && self.voltage_mv <= 2200 {
+            1
+        } else if self.voltage_mv >= 4200 {
+            2
+        } else {
+            0
         }
     }
 
@@ -63,30 +179,56 @@ impl ChipRecord {
     }
 
     pub fn generic_25_from_jedec(jedec: [u8; 3]) -> Self {
-        let cap = if (10..=28).contains(&jedec[2]) {
-            1u32 << jedec[2]
-        } else {
-            16 * 1024 * 1024
+        let cap: u32 = match jedec[2] {
+            0x10..=0x19 => 1u32 << jedec[2], // 64 KB .. 32 MB
+            0x20 => 64 * 1024 * 1024,        // 512 Mbit (standard Micron/Winbond/MXIC)
+            0x21 => 128 * 1024 * 1024,       // 1 Gbit
+            0x22 => 256 * 1024 * 1024,       // 2 Gbit
+            _ => 16 * 1024 * 1024,
         };
-        Self {
-            manuf: "UNKNOWN".into(),
-            name: format!("SPI25_{:02X}{:02X}{:02X}", jedec[0], jedec[1], jedec[2]),
-            capacity: cap,
-            page_size: 256,
-            voltage_mv: 3300,
-            chip_type: 1,
-            p1: 0,
-            p2: 0,
-            jedec: Some(jedec),
-        }
+        Self::new_spi25(
+            "UNKNOWN",
+            &format!("SPI25_{:02X}{:02X}{:02X}", jedec[0], jedec[1], jedec[2]),
+            cap,
+            256,
+            3300,
+            Some(jedec),
+        )
+        .unwrap()
     }
 }
 
 pub struct ChipDb {
     pub chips: Vec<ChipRecord>,
+    /// Preserved non-SPI25 raw records (24/93/AT45) so saving never drops them.
+    other_records: Vec<[u8; RECORD_SIZE]>,
+    header_raw: [u8; HEADER_SIZE],
 }
 
 impl ChipDb {
+    pub fn empty() -> Self {
+        let mut header_raw = [0u8; HEADER_SIZE];
+        header_raw[0..4].copy_from_slice(&HEADER_MAGIC.to_le_bytes());
+        header_raw[8..12].copy_from_slice(&(HEADER_SIZE as u32).to_le_bytes());
+        Self {
+            chips: Vec::new(),
+            other_records: Vec::new(),
+            header_raw,
+        }
+    }
+
+    pub fn default_save_path() -> PathBuf {
+        if let Some(existing) = Self::find_default_path() {
+            return existing;
+        }
+        if let Ok(exe) = std::env::current_exe() {
+            if let Some(p) = exe.parent() {
+                return p.join("data").join("mdb.yg");
+            }
+        }
+        PathBuf::from("data").join("mdb.yg")
+    }
+
     pub fn find_default_path() -> Option<PathBuf> {
         let mut dirs = Vec::new();
         if let Ok(exe) = std::env::current_exe() {
@@ -114,19 +256,36 @@ impl ChipDb {
 
     pub fn load(path: &Path) -> Result<Self, String> {
         let raw = std::fs::read(path).map_err(|e| format!("Failed to read {:?}: {}", path, e))?;
-        if raw.len() <= HEADER_SIZE {
-            return Err("mdb.yg too small".into());
+        if raw.len() < HEADER_SIZE || raw.len() % 8 != 0 {
+            return Err("Invalid mdb.yg size".into());
         }
         let cipher = TdesEde3::new_from_slice(&TDES_KEY).map_err(|e| e.to_string())?;
-        let mut dec = raw[HEADER_SIZE..].to_vec();
-        let blocks = dec.len() / 8;
-        for i in 0..blocks {
-            let block = GenericArray::from_mut_slice(&mut dec[i * 8..(i + 1) * 8]);
-            cipher.decrypt_block(block);
+        let mut dec = raw;
+        for block in dec.chunks_exact_mut(8) {
+            cipher.decrypt_block(GenericArray::from_mut_slice(block));
         }
 
-        let mut chips = Vec::with_capacity(dec.len() / RECORD_SIZE);
-        for chunk in dec.chunks_exact(RECORD_SIZE) {
+        let magic = u32::from_le_bytes([dec[0], dec[1], dec[2], dec[3]]);
+        if magic != HEADER_MAGIC {
+            return Err(format!("Invalid mdb.yg header magic: 0x{:08X}", magic));
+        }
+
+        let mut header_raw = [0u8; HEADER_SIZE];
+        header_raw.copy_from_slice(&dec[..HEADER_SIZE]);
+
+        let mut chips = Vec::new();
+        let mut other_records = Vec::new();
+
+        for chunk in dec[HEADER_SIZE..].chunks_exact(RECORD_SIZE) {
+            let mut rec_raw = [0u8; RECORD_SIZE];
+            rec_raw.copy_from_slice(chunk);
+
+            let chip_type = chunk[24];
+            if chip_type != 1 {
+                other_records.push(rec_raw);
+                continue;
+            }
+
             let name = parse_ascii(&chunk[64..80]);
             let manuf = parse_ascii(&chunk[80..96]).to_uppercase();
             if name.is_empty()
@@ -142,7 +301,6 @@ impl ChipDb {
             if page_size == 0 {
                 page_size = 256;
             }
-            let chip_type = chunk[24];
             let p1 = chunk[25];
             let p2 = chunk[26];
             // mdb.yg stores JEDEC as [cap, type, manuf, 0]
@@ -161,19 +319,82 @@ impl ChipDb {
                 p1,
                 p2,
                 jedec,
+                raw: rec_raw,
             });
         }
 
-        // Natural sort: chip_type -> vendor (A-Z) -> natural(model name) -> capacity
-        chips.sort_by(|a, b| {
+        let mut db = Self {
+            chips,
+            other_records,
+            header_raw,
+        };
+        db.sort_chips();
+        Ok(db)
+    }
+
+    pub fn sort_chips(&mut self) {
+        self.chips.sort_by(|a, b| {
             a.chip_type
                 .cmp(&b.chip_type)
                 .then_with(|| a.manuf.cmp(&b.manuf))
                 .then_with(|| natural_cmp(&a.name, &b.name))
                 .then_with(|| a.capacity.cmp(&b.capacity))
         });
+    }
 
-        Ok(Self { chips })
+    pub fn total_count(&self) -> usize {
+        self.chips.len() + self.other_records.len()
+    }
+
+    /// Encrypt and atomically save back to `mdb.yg` (preserving non-SPI25 records and header).
+    pub fn save(&mut self, path: &Path) -> Result<(), String> {
+        self.sort_chips();
+        if let Some(parent) = path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .map_err(|e| format!("Failed to create directory {:?}: {}", parent, e))?;
+            }
+        }
+        // Create one-time backup on first modification
+        if path.exists() {
+            let bak = path.with_extension("yg.bak");
+            if !bak.exists() {
+                let _ = std::fs::copy(path, &bak);
+            }
+        }
+
+        let total = self.chips.len() + self.other_records.len();
+        let data_size = (total * RECORD_SIZE) as u32;
+        let max_idx = total.saturating_sub(1) as u32;
+
+        let mut plain = Vec::with_capacity(HEADER_SIZE + total * RECORD_SIZE);
+        let mut hdr = self.header_raw;
+        hdr[0..4].copy_from_slice(&HEADER_MAGIC.to_le_bytes());
+        hdr[4..8].copy_from_slice(&max_idx.to_le_bytes());
+        hdr[8..12].copy_from_slice(&(HEADER_SIZE as u32).to_le_bytes());
+        hdr[12..16].copy_from_slice(&data_size.to_le_bytes());
+        plain.extend_from_slice(&hdr);
+
+        for c in &self.chips {
+            plain.extend_from_slice(&c.to_raw());
+        }
+        for r in &self.other_records {
+            plain.extend_from_slice(r);
+        }
+
+        let cipher = TdesEde3::new_from_slice(&TDES_KEY).map_err(|e| e.to_string())?;
+        for block in plain.chunks_exact_mut(8) {
+            cipher.encrypt_block(GenericArray::from_mut_slice(block));
+        }
+
+        let tmp = path.with_extension("yg.tmp");
+        std::fs::write(&tmp, &plain).map_err(|e| format!("Failed to write temp DB: {}", e))?;
+        if std::fs::rename(&tmp, path).is_err() {
+            // Fallback for Windows filesystems where rename over existing fails
+            std::fs::copy(&tmp, path).map_err(|e| format!("Failed to replace DB: {}", e))?;
+            let _ = std::fs::remove_file(&tmp);
+        }
+        Ok(())
     }
 }
 
@@ -217,4 +438,60 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
 fn parse_ascii(bytes: &[u8]) -> String {
     let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
     String::from_utf8_lossy(&bytes[..end]).trim().to_string()
+}
+
+pub fn parse_jedec_input(s: &str) -> Result<Option<[u8; 3]>, String> {
+    let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
+    if hex.is_empty() {
+        return Ok(None);
+    }
+    if hex.len() != 6 {
+        return Err("JEDEC ID must be 6 hex digits (e.g. EF 40 18) or empty".into());
+    }
+    let b0 = u8::from_str_radix(&hex[0..2], 16).map_err(|e| e.to_string())?;
+    let b1 = u8::from_str_radix(&hex[2..4], 16).map_err(|e| e.to_string())?;
+    let b2 = u8::from_str_radix(&hex[4..6], 16).map_err(|e| e.to_string())?;
+    Ok(Some([b0, b1, b2]))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn roundtrip_mdb_save_and_load() {
+        let mut db = ChipDb::empty();
+        // Preserve a dummy 24-series EEPROM record
+        let mut eep = [0u8; RECORD_SIZE];
+        eep[24] = 2;
+        db.other_records.push(eep);
+
+        let c1 = ChipRecord::new_spi25("winbond", "W25Q256JV", 32 * 1024 * 1024, 256, 3300, Some([0xEF, 0x40, 0x19])).unwrap();
+        let c2 = ChipRecord::new_spi25("puya", "PY25Q16H", 2 * 1024 * 1024, 256, 1800, Some([0x85, 0x60, 0x15])).unwrap();
+        assert_eq!(c1.p1, 0x04);
+        assert_eq!(c2.voltage_code(), 1);
+        db.chips.push(c1);
+        db.chips.push(c2);
+
+        let tmp = std::env::temp_dir().join("openxtw5_test_mdb.yg");
+        db.save(&tmp).unwrap();
+
+        let loaded = ChipDb::load(&tmp).unwrap();
+        let _ = std::fs::remove_file(&tmp);
+
+        assert_eq!(loaded.chips.len(), 2);
+        assert_eq!(loaded.other_records.len(), 1);
+        assert_eq!(loaded.chips[0].manuf, "PUYA");
+        assert_eq!(loaded.chips[0].voltage_code(), 1);
+        assert_eq!(loaded.chips[1].name, "W25Q256JV");
+        assert_eq!(loaded.chips[1].p1, 0x04);
+        assert_eq!(loaded.chips[1].jedec, Some([0xEF, 0x40, 0x19]));
+    }
+
+    #[test]
+    fn generic_jedec_large_capacities() {
+        let c64 = ChipRecord::generic_25_from_jedec([0xEF, 0x40, 0x20]);
+        assert_eq!(c64.capacity, 64 * 1024 * 1024);
+        assert_eq!(c64.p1, 0x04);
+    }
 }

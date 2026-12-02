@@ -1,4 +1,4 @@
-//! Korean / English UI localization.
+//! Korean / English localization strings for OpenXTW5.
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Lang {
@@ -44,6 +44,19 @@ pub struct Strings {
     pub clear_log: &'static str,
     pub ready: &'static str,
     pub count_suffix: &'static str,
+    // Integrated Chip DB manager
+    pub add_chip: &'static str,
+    pub edit_chip: &'static str,
+    pub delete_chip: &'static str,
+    pub add_chip_title: &'static str,
+    pub edit_chip_title: &'static str,
+    pub delete_confirm_title: &'static str,
+    pub delete_confirm_msg: &'static str,
+    pub use_detected: &'static str,
+    pub save_db: &'static str,
+    pub cancel: &'static str,
+    pub confirm_delete: &'static str,
+    pub addr_4byte_note: &'static str,
 }
 
 impl Lang {
@@ -87,6 +100,18 @@ impl Lang {
                 clear_log: "로그 지우기",
                 ready: "대기 중",
                 count_suffix: "종",
+                add_chip: "+ 추가",
+                edit_chip: "편집",
+                delete_chip: "삭제",
+                add_chip_title: "25 FLASH 칩 추가 (data/mdb.yg)",
+                edit_chip_title: "25 FLASH 칩 편집 (data/mdb.yg)",
+                delete_confirm_title: "칩 삭제 확인",
+                delete_confirm_msg: "선택한 칩을 DB(data/mdb.yg)에서 삭제하시겠습니까?",
+                use_detected: "감지된 ID 채우기",
+                save_db: "DB 저장",
+                cancel: "취소",
+                confirm_delete: "삭제",
+                addr_4byte_note: "32 MB 이상은 4바이트 주소 모드(0x04)가 자동 적용됩니다.",
             },
             Lang::En => Strings {
                 open: "Open",
@@ -126,6 +151,18 @@ impl Lang {
                 clear_log: "Clear",
                 ready: "Ready",
                 count_suffix: " chips",
+                add_chip: "+ Add",
+                edit_chip: "Edit",
+                delete_chip: "Delete",
+                add_chip_title: "Add 25 FLASH Chip (data/mdb.yg)",
+                edit_chip_title: "Edit 25 FLASH Chip (data/mdb.yg)",
+                delete_confirm_title: "Confirm Delete",
+                delete_confirm_msg: "Remove the selected chip from data/mdb.yg?",
+                use_detected: "Use Detected ID",
+                save_db: "Save to DB",
+                cancel: "Cancel",
+                confirm_delete: "Delete",
+                addr_4byte_note: "4-byte addressing (0x04) is enabled automatically for >= 32 MB.",
             },
         }
     }

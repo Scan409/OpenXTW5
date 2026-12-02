@@ -1,5 +1,5 @@
 //! Native Windows WinUSB driver for XTW-5 Hardware Programmer.
-//! Optimized for speed (zero-alloc loops, DMA support, time-throttled UI progress, FF-skip)
+//! Optimized for speed (zero-alloc loops, time-throttled UI progress, FF-skip)
 //! and SOP8 clip stability (FlushPipe, chunk retry on transient errors).
 
 use crate::chip_db::ChipRecord;
@@ -127,13 +127,15 @@ impl Xtw5Device {
             }
 
             let timeout = DEFAULT_TIMEOUT_MS;
-            WinUsb_SetPipePolicy(
-                h_winusb,
-                pipe_in,
-                PIPE_TRANSFER_TIMEOUT,
-                std::mem::size_of::<u32>() as u32,
-                &timeout as *const u32 as *const _,
-            );
+            for pipe in [pipe_in, pipe_out] {
+                WinUsb_SetPipePolicy(
+                    h_winusb,
+                    pipe,
+                    PIPE_TRANSFER_TIMEOUT,
+                    std::mem::size_of::<u32>() as u32,
+                    &timeout as *const u32 as *const _,
+                );
+            }
             WinUsb_FlushPipe(h_winusb, pipe_in);
 
             Ok(Self {
@@ -422,6 +424,9 @@ impl Xtw5Device {
     where
         F: FnMut(f32, String),
     {
+        if data.is_empty() {
+            return Err("Buffer is empty (nothing to write)".into());
+        }
         if data.len() > chip.capacity as usize {
             return Err(format!(
                 "File size ({} B) exceeds chip capacity ({} B)",
