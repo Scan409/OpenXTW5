@@ -2,9 +2,9 @@
 
 [← Back to README (English)](README.md) | [← README (한국어)로 돌아가기](README_KO.md)
 
-> Generated from the cleaned & natural-sorted XTW-5 chip database (`data/mdb.yg`): **1,418** 25-series SPI Flash models across **63** vendors (out of 2,039 total DB entries).
+> Generated from the XTW-5 chip database (`data/mdb.yg`): **1,418** 25-series SPI Flash models across **63** vendors (out of 2,039 total DB entries).
 >
-> 정제·자연 정렬된 XTW-5 칩 DB(`data/mdb.yg`) 기준 총 **63개 제조사, 1,418종**의 25 시리즈 SPI Flash 칩을 지원합니다. (미등록 칩도 **칩 감지 / Detect** 시 JEDEC ID로 자동 용량 추론 가능)
+> XTW-5 칩 DB(`data/mdb.yg`) 기준 총 **63개 제조사, 1,418종**의 25 시리즈 SPI Flash 칩을 지원합니다. (미등록 칩도 **칩 감지 / Detect** 시 JEDEC ID로 자동 용량 추론 가능)
 
 ## Vendor Summary / 제조사별 요약
 

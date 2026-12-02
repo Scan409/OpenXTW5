@@ -32,7 +32,7 @@ Yaojie **XTW-5** USB SPI 플래시 프로그래머(`VID_1A86&PID_1001`, WinUSB)�
 
 ## 설치 및 사용 방법
 
-1. [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases)에서 `OpenXTW5-v0.1.1-win64.zip`을 내려받아 압축을 풉니다 (`OpenXTW5.exe`, 정제·자연 정렬된 `data/mdb.yg`, `SUPPORTED_CHIPS.md` 포함).
+1. [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases)에서 `OpenXTW5-v0.1.1-win64.zip`을 내려받아 압축을 풉니다 (`OpenXTW5.exe`, `data/mdb.yg`, `SUPPORTED_CHIPS.md` 포함).
    ```text
    OpenXTW5.exe
    data/
