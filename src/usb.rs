@@ -310,7 +310,9 @@ impl Xtw5Device {
         })
     }
 
-    /// 25-series Chip Erase: Op32(0, type, 0xFF) -> 10ms -> Op32(0, type, 0x00) -> poll Op32(0, type, 0x01) until 0x55
+    /// 25-series Chip Erase: Op32(0, type, 0xFF) -> 10ms -> Op32(0, type, 0x00) -> poll Op32(0, type, 0x01) until 0x55.
+    /// If an SPI25 chip with `p1 & 0x20 == 0` (0x60 erase) stays idle (`0x55`) immediately on start,
+    /// retries once with `p1 | 0x20` (0xC7 Bulk Erase) for chips like Spansion S25FL128P that ignore 0x60.
     pub fn erase_chip<F>(&self, chip: &ChipRecord, cancel: &AtomicBool, mut on_progress: F) -> Result<(), String>
     where
         F: FnMut(f32, String),
@@ -319,24 +321,52 @@ impl Xtw5Device {
         let _ = self.set_work_state(1);
 
         let res = (|| -> Result<(), String> {
-            let _ = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0xFF])?;
-            thread::sleep(Duration::from_millis(10));
-            let _ = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0x00])?;
+            let mut used_c7_fallback = false;
+            let start_erase = || -> Result<bool, String> {
+                let _ = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0xFF])?;
+                thread::sleep(Duration::from_millis(10));
+                let mut r = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0x00])?;
+                if r.first() == Some(&0xFF) {
+                    r = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0x00])?;
+                }
+                Ok(r.first() == Some(&0x55))
+            };
 
-            let start = Instant::now();
+            let mut start_was_idle = start_erase()?;
+            let mut start = Instant::now();
+            let mut polls = 0u32;
             loop {
                 if cancel.load(Ordering::Relaxed) {
                     return Err("Cancelled by user".into());
                 }
                 thread::sleep(Duration::from_millis(150));
                 let p = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0x01])?;
+                polls += 1;
                 let elapsed = start.elapsed().as_secs_f32();
                 if !p.is_empty() && p[0] == 0x55 {
-                    on_progress(1.0, format!("Erase complete ({:.1}s)", elapsed));
+                    if !used_c7_fallback
+                        && polls == 1
+                        && start_was_idle
+                        && chip.chip_type == 1
+                        && (chip.p1 & 0x20) == 0
+                    {
+                        // Chip ignored default 0x60 erase; retry once with p1 |= 0x20 (0xC7 Bulk Erase)
+                        used_c7_fallback = true;
+                        let mut alt = chip.clone();
+                        alt.p1 |= 0x20;
+                        on_progress(0.02, "Retrying erase with 0xC7...".into());
+                        self.set_chip_params(&alt)?;
+                        start_was_idle = start_erase()?;
+                        start = Instant::now();
+                        polls = 0;
+                        continue;
+                    }
+                    let suffix = if used_c7_fallback { " [0xC7]" } else { "" };
+                    on_progress(1.0, format!("Erase complete{} ({:.1}s)", suffix, elapsed));
                     return Ok(());
                 }
-                if elapsed > 180.0 {
-                    return Err("Chip erase timeout (>180s)".into());
+                if elapsed > 600.0 {
+                    return Err("Chip erase timeout (>600s)".into());
                 }
                 on_progress((elapsed / 35.0).min(0.95), format!("Erasing... ({:.1}s)", elapsed));
             }
@@ -542,8 +572,18 @@ impl Xtw5Device {
                     );
                 }
             }
-            // Allow final 256B flash page write cycle to settle
+            // Allow final 256B flash page write cycle to settle, then prime XTW-5's read pipeline
+            // with a 16B dummy Op 0x34 (avoids firmware quirk returning ~0.8ms of 0xFF at ~1134B on immediate 4KB verify).
             thread::sleep(Duration::from_millis(5));
+            let mut dummy_hdr = [0u8; 12];
+            dummy_hdr[0] = 0;
+            dummy_hdr[1] = chip.chip_type;
+            dummy_hdr[6..10].copy_from_slice(&16u32.to_be_bytes());
+            dummy_hdr[10..12].copy_from_slice(&16u16.to_be_bytes());
+            write_packet_into(&mut tx_buf, op::READ_MEM, &dummy_hdr);
+            if self.write_raw(&tx_buf).is_ok() {
+                let _ = self.read_raw(&mut rx_buf[..16]);
+            }
             Ok(())
         })();
 
