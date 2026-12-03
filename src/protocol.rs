@@ -1,8 +1,14 @@
-//! XTW-5 USB packet framing & fast table-driven CRC-16 Modbus (Big-Endian).
-//! Verified against XTW-5.exe disassembly and live MX25L12873F hardware.
+//! XTW-5 USB packet framing, table-driven CRC-16 Modbus / CRC-32 IEEE,
+//! UEFI Capsule header stripping, and binary pattern search.
 
 pub const STX: u8 = 0x02;
 pub const FLAG_DEFAULT: u8 = 0x01;
+
+/// AMI Aptio UEFI Capsule GUID (`4A3CA68B-7723-48FB-803D-578CCC C1F4B6`) in little-endian bytes.
+const APTIO_CAPSULE_GUID: [u8; 16] = [
+    0x8B, 0xA6, 0x3C, 0x4A, 0x23, 0x77, 0xFB, 0x48,
+    0x80, 0x3D, 0x57, 0x8C, 0xCC, 0xC1, 0xF4, 0xB6,
+];
 
 pub mod op {
     pub const DEV_INFO: u8 = 0x10;
@@ -37,6 +43,26 @@ const CRC16_TABLE: [u16; 256] = {
     table
 };
 
+const CRC32_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut crc = i as u32;
+        let mut j = 0;
+        while j < 8 {
+            if crc & 1 != 0 {
+                crc = (crc >> 1) ^ 0xEDB8_8320;
+            } else {
+                crc >>= 1;
+            }
+            j += 1;
+        }
+        table[i] = crc;
+        i += 1;
+    }
+    table
+};
+
 #[inline]
 pub fn crc16_modbus(data: &[u8]) -> u16 {
     let mut crc: u16 = 0xFFFF;
@@ -45,6 +71,71 @@ pub fn crc16_modbus(data: &[u8]) -> u16 {
         crc = (crc >> 8) ^ CRC16_TABLE[idx];
     }
     crc
+}
+
+#[inline]
+pub fn crc32_ieee(data: &[u8]) -> u32 {
+    let mut crc: u32 = 0xFFFF_FFFF;
+    for &b in data {
+        let idx = ((crc as u8) ^ b) as usize;
+        crc = (crc >> 8) ^ CRC32_TABLE[idx];
+    }
+    !crc
+}
+
+/// Detect and strip a standard 2,048-byte (0x800) ASUS/AMI UEFI Capsule header
+/// so flashing a `.cap` BIOS update writes the raw ROM starting at offset 0.
+pub fn strip_aptio_capsule(data: &[u8]) -> Option<&[u8]> {
+    const CAP_HDR: usize = 2048;
+    if data.len() < CAP_HDR + 65536 {
+        return None;
+    }
+    let body_len = data.len() - CAP_HDR;
+    if !body_len.is_power_of_two() {
+        return None;
+    }
+    let has_guid = data[..16] == APTIO_CAPSULE_GUID;
+    let has_ifd = data.len() >= CAP_HDR + 0x14
+        && data[CAP_HDR + 0x10..CAP_HDR + 0x14] == [0x5A, 0xA5, 0xF0, 0x0F];
+    if has_guid || has_ifd {
+        Some(&data[CAP_HDR..])
+    } else {
+        None
+    }
+}
+
+/// Find the first occurrence of `needle` in `haystack` starting at `start` (wrapping once if needed).
+pub fn find_pattern(haystack: &[u8], needle: &[u8], start: usize) -> Option<usize> {
+    if needle.is_empty() || needle.len() > haystack.len() {
+        return None;
+    }
+    let s = start.min(haystack.len());
+    if let Some(pos) = haystack[s..].windows(needle.len()).position(|w| w == needle) {
+        return Some(s + pos);
+    }
+    if s > 0 {
+        let end = (s + needle.len().saturating_sub(1)).min(haystack.len());
+        if let Some(pos) = haystack[..end].windows(needle.len()).position(|w| w == needle) {
+            return Some(pos);
+        }
+    }
+    None
+}
+
+/// Parse a user-entered hex search string like `"5A A5 F0 0F"` or `"5aa5f00f"`.
+pub fn parse_hex_bytes(s: &str) -> Result<Vec<u8>, String> {
+    let hex: String = s.chars().filter(|c| !c.is_ascii_whitespace()).collect();
+    if hex.is_empty() {
+        return Err("Search pattern is empty".into());
+    }
+    if hex.len() % 2 != 0 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err("Enter an even number of valid HEX digits (e.g. 5A A5 F0 0F)".into());
+    }
+    let mut out = Vec::with_capacity(hex.len() / 2);
+    for i in (0..hex.len()).step_by(2) {
+        out.push(u8::from_str_radix(&hex[i..i + 2], 16).map_err(|e| e.to_string())?);
+    }
+    Ok(out)
 }
 
 /// Writes a framed packet into a caller-owned reusable buffer (zero heap allocations in loops).
@@ -108,5 +199,31 @@ mod tests {
         let (code, payload) = parse_packet(&rx).unwrap();
         assert_eq!(code, 0x31);
         assert_eq!(payload, &[0x25, 0xC2, 0x20, 0x18, 0x00, 0xFF]);
+    }
+
+    #[test]
+    fn test_crc32_standard_vector() {
+        assert_eq!(crc32_ieee(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn test_strip_aptio_capsule() {
+        let mut cap = vec![0xFFu8; 2048 + 65536];
+        cap[..16].copy_from_slice(&APTIO_CAPSULE_GUID);
+        cap[2048 + 0x10..2048 + 0x14].copy_from_slice(&[0x5A, 0xA5, 0xF0, 0x0F]);
+        let stripped = strip_aptio_capsule(&cap).unwrap();
+        assert_eq!(stripped.len(), 65536);
+        assert_eq!(&stripped[0x10..0x14], &[0x5A, 0xA5, 0xF0, 0x0F]);
+
+        // Plain power-of-2 ROM should NOT be stripped
+        assert!(strip_aptio_capsule(stripped).is_none());
+    }
+
+    #[test]
+    fn test_find_pattern_wrap() {
+        let buf = b"hello 5A world 5A end";
+        assert_eq!(find_pattern(buf, b"5A", 0), Some(6));
+        assert_eq!(find_pattern(buf, b"5A", 7), Some(15));
+        assert_eq!(find_pattern(buf, b"5A", 16), Some(6));
     }
 }

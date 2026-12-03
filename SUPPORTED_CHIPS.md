@@ -2,9 +2,9 @@
 
 [← Back to README (English)](README.md) | [← README (한국어)로 돌아가기](README_KO.md)
 
-> Generated from the XTW-5 chip database (`data/mdb.yg`): **1,418** 25-series SPI Flash models across **63** vendors (out of 2,039 total DB entries).
+> Generated from the XTW-5 chip database (`data/mdb.yg`): **1,331** 25-series SPI Flash models across **63** vendors (out of 2,039 total DB entries).
 >
-> XTW-5 칩 DB(`data/mdb.yg`) 기준 총 **63개 제조사, 1,418종**의 25 시리즈 SPI Flash 칩을 지원합니다. (미등록 칩도 **칩 감지 / Detect**로 인식하거나 OpenXTW5 내장 DB 관리 기능으로 직접 추가할 수 있습니다.)
+> XTW-5 칩 DB(`data/mdb.yg`) 기준 총 **63개 제조사, 1,331종**의 25 시리즈 SPI Flash 칩을 지원합니다. (미등록 칩도 **칩 감지 / Detect**로 인식하거나 OpenXTW5 내장 DB 관리 기능으로 직접 추가할 수 있습니다.)
 
 ## Vendor Summary / 제조사별 요약
 
@@ -21,7 +21,7 @@
 | **CORIGHT** | 1 | [View models](#coright) |
 | **CXF** | 2 | [View models](#cxf) |
 | **DEUTRON** | 1 | [View models](#deutron) |
-| **DOSILICON** | 25 | [View models](#dosilicon) |
+| **DOSILICON** | 7 | [View models](#dosilicon) |
 | **DOUQI** | 2 | [View models](#douqi) |
 | **EFST** | 12 | [View models](#efst) |
 | **EON** | 87 | [View models](#eon) |
@@ -29,13 +29,13 @@
 | **EXCELSEMI** | 9 | [View models](#excelsemi) |
 | **FAIRCHILD** | 1 | [View models](#fairchild) |
 | **FIDELIX** | 11 | [View models](#fidelix) |
-| **FORESEE** | 5 | [View models](#foresee) |
+| **FORESEE** | 1 | [View models](#foresee) |
 | **FREMONT** | 1 | [View models](#fremont) |
 | **FUDAN** | 24 | [View models](#fudan) |
 | **GENERALPLUS** | 4 | [View models](#generalplus) |
 | **GENITOP** | 1 | [View models](#genitop) |
 | **GIANTEC** | 10 | [View models](#giantec) |
-| **GIGADEVICE** | 173 | [View models](#gigadevice) |
+| **GIGADEVICE** | 150 | [View models](#gigadevice) |
 | **HOLTEK** | 1 | [View models](#holtek) |
 | **INNOMEM** | 4 | [View models](#innomem) |
 | **INTEL** | 7 | [View models](#intel) |
@@ -46,7 +46,7 @@
 | **MICROCHIP** | 1 | [View models](#microchip) |
 | **MICRON** | 28 | [View models](#micron) |
 | **MSHINE** | 7 | [View models](#mshine) |
-| **MXIC** | 220 | [View models](#mxic) |
+| **MXIC** | 204 | [View models](#mxic) |
 | **NANTRONICS** | 6 | [View models](#nantronics) |
 | **NEUMEM** | 5 | [View models](#neumem) |
 | **NEXFLASH** | 6 | [View models](#nexflash) |
@@ -66,9 +66,9 @@
 | **ST** | 16 | [View models](#st) |
 | **TERRA** | 10 | [View models](#terra) |
 | **UCUNDATA** | 9 | [View models](#ucundata) |
-| **WINBOND** | 154 | [View models](#winbond) |
+| **WINBOND** | 140 | [View models](#winbond) |
 | **XMC** | 59 | [View models](#xmc) |
-| **XTX** | 44 | [View models](#xtx) |
+| **XTX** | 32 | [View models](#xtx) |
 | **YUCHUANG** | 6 | [View models](#yuchuang) |
 | **ZBIT** | 32 | [View models](#zbit) |
 | **ZEMPRO** | 6 | [View models](#zempro) |
@@ -334,7 +334,7 @@
 ### DOSILICON
 
 <details>
-<summary><strong>DOSILICON</strong> (25 models — click to expand / 클릭하여 펼치기)</summary>
+<summary><strong>DOSILICON</strong> (7 models — click to expand / 클릭하여 펼치기)</summary>
 
 | Model | Capacity | Page Size | Voltage | JEDEC ID |
 | :--- | ---: | ---: | :---: | :---: |
@@ -345,24 +345,6 @@
 | `DS25M64E_18` | 8 MB | 4096 B | 1.8V | `17 41 E5` |
 | `DS25Q4AA` | 16 MB | 4096 B | 3.3V | `18 31 E5` |
 | `DS25Q64A` | 8 MB | 4096 B | 3.3V | `17 31 E5` |
-| `DS35M1GA_18` | 128 MB | 4096 B | 1.8V | `E5 21 E5` |
-| `DS35M1GB_18` | 128 MB | 4096 B | 1.8V | `E5 A1 E5` |
-| `DS35M2GA_18` | 256 MB | 4096 B | 1.8V | `E5 22 E5` |
-| `DS35M2GBS_18` | 256 MB | 4096 B | 1.8V | `E5 62 E5` |
-| `DS35M2GB_18` | 256 MB | 4096 B | 1.8V | `E5 A2 E5` |
-| `DS35M4GB_18` | 512 MB | 4096 B | 1.8V | `E5 64 E5` |
-| `DS35M12B_18` | 64 MB | 4096 B | 1.8V | `E5 A5 E5` |
-| `DS35M12C_18` | 64 MB | 4096 B | 1.8V | `E5 25 E5` |
-| `DS35Q1GA` | 128 MB | 4096 B | 3.3V | `E5 71 E5` |
-| `DS35Q1GB` | 128 MB | 4096 B | 3.3V | `E5 F1 E5` |
-| `DS35Q2GA` | 256 MB | 4096 B | 3.3V | `E5 72 E5` |
-| `DS35Q2GB` | 256 MB | 4096 B | 3.3V | `E5 F2 E5` |
-| `DS35Q2GBS` | 256 MB | 4096 B | 3.3V | `E5 B2 E5` |
-| `DS35Q4GB` | 512 MB | 4096 B | 3.3V | `E5 B4 E5` |
-| `DS35Q4GM` | 512 MB | 4096 B | 3.3V | `E5 F4 E5` |
-| `DS35Q4GM_18` | 512 MB | 4096 B | 1.8V | `E5 A4 E5` |
-| `DS35Q12B` | 64 MB | 4096 B | 3.3V | `E5 F5 E5` |
-| `DS35Q12C` | 64 MB | 4096 B | 3.3V | `E5 75 E5` |
 
 </details>
 
@@ -572,14 +554,10 @@
 ### FORESEE
 
 <details>
-<summary><strong>FORESEE</strong> (5 models — click to expand / 클릭하여 펼치기)</summary>
+<summary><strong>FORESEE</strong> (1 models — click to expand / 클릭하여 펼치기)</summary>
 
 | Model | Capacity | Page Size | Voltage | JEDEC ID |
 | :--- | ---: | ---: | :---: | :---: |
-| `F35SQA001G` | 128 MB | 4096 B | 3.3V | `71 71 CD` |
-| `F35SQA002G` | 256 MB | 4096 B | 3.3V | `72 72 CD` |
-| `F35SQA512M` | 64 MB | 4096 B | 3.3V | `70 70 CD` |
-| `F35SQB004G` | 512 MB | 4096 B | 3.3V | `53 53 CD` |
 | `F35UQA002G_18` | 256 MB | 4096 B | 1.8V | `62 62 CD` |
 
 </details>
@@ -677,33 +655,10 @@
 ### GIGADEVICE
 
 <details>
-<summary><strong>GIGADEVICE</strong> (173 models — click to expand / 클릭하여 펼치기)</summary>
+<summary><strong>GIGADEVICE</strong> (150 models — click to expand / 클릭하여 펼치기)</summary>
 
 | Model | Capacity | Page Size | Voltage | JEDEC ID |
 | :--- | ---: | ---: | :---: | :---: |
-| `GD5F1GM7REG_18` | 128 MB | 4096 B | 1.8V | `C8 81 C8` |
-| `GD5F1GM7UEG` | 128 MB | 4096 B | 3.3V | `C8 91 C8` |
-| `GD5F1GM9REG_18` | 128 MB | 4096 B | 1.8V | `01 81 C8` |
-| `GD5F1GM9UEG` | 128 MB | 4096 B | 3.3V | `01 91 C8` |
-| `GD5F1GQ4REG_18` | 128 MB | 4096 B | 1.8V | `C8 C1 C8` |
-| `GD5F1GQ4RFG_18` | 128 MB | 4096 B | 1.8V | `48 A1 C8` |
-| `GD5F1GQ4RFS_18` | 128 MB | 4096 B | 1.8V | `48 A3 C8` |
-| `GD5F1GQ4UAG` | 128 MB | 4096 B | 3.3V | `C8 F1 C8` |
-| `GD5F1GQ4UEG` | 128 MB | 4096 B | 3.3V | `C8 D1 C8` |
-| `GD5F1GQ4UFG` | 128 MB | 4096 B | 3.3V | `48 B1 C8` |
-| `GD5F1GQ4UFS` | 128 MB | 4096 B | 3.3V | `48 B3 C8` |
-| `GD5F1GQ5REG_18` | 128 MB | 4096 B | 1.8V | `C8 41 C8` |
-| `GD5F1GQ5UEG` | 128 MB | 4096 B | 3.3V | `C8 51 C8` |
-| `GD5F2GM7REG_18` | 256 MB | 4096 B | 1.8V | `C8 82 C8` |
-| `GD5F2GM7UEG` | 256 MB | 4096 B | 3.3V | `C8 92 C8` |
-| `GD5F2GQ4REG_18` | 256 MB | 4096 B | 1.8V | `C8 C2 C8` |
-| `GD5F2GQ4UEG` | 256 MB | 4096 B | 3.3V | `C8 D2 C8` |
-| `GD5F2GQ5REG_18` | 256 MB | 4096 B | 1.8V | `C8 42 C8` |
-| `GD5F2GQ5UEG` | 256 MB | 4096 B | 3.3V | `C8 52 C8` |
-| `GD5F4GM8REG_18` | 512 MB | 4096 B | 1.8V | `C8 85 C8` |
-| `GD5F4GM8UEG` | 512 MB | 4096 B | 3.3V | `C8 95 C8` |
-| `GD5F4GQ6REG_18` | 512 MB | 4096 B | 1.8V | `C8 45 C8` |
-| `GD5F4GQ6UEG` | 512 MB | 4096 B | 3.3V | `C8 55 C8` |
 | `GD25B16C` | 2 MB | 4096 B | 1.8V | `15 60 C8` |
 | `GD25B16E` | 2 MB | 4096 B | 3.3V | `15 65 C8` |
 | `GD25B32C` | 4 MB | 4096 B | 1.8V | `16 60 C8` |
@@ -994,12 +949,12 @@
 | `MX25U8033E_1.8V` | 1 MB | 4096 B | 1.8V | `34 25 C2` |
 | `MX25U8035E_1.8V` | 1 MB | 4096 B | 1.8V | `34 25 C2` |
 | `MX25U8035_1.8V` | 1 MB | 4096 B | 1.8V | `34 25 C2` |
-| `MX25U12835F_1.8` | 16 MB | 4096 B | 3.3V | `18 25 C2` |
-| `MX25U12873F_1.8` | 16 MB | 4096 B | 3.3V | `38 25 C2` |
-| `MX25U25645G_1.8` | 32 MB | 4096 B | 3.3V | `39 25 C2` |
-| `MX25U25673G_1.8` | 32 MB | 4096 B | 3.3V | `39 25 C2` |
+| `MX25U12835F_1.8` | 16 MB | 4096 B | 1.8V | `18 25 C2` |
+| `MX25U12873F_1.8` | 16 MB | 4096 B | 1.8V | `38 25 C2` |
+| `MX25U25645G_1.8` | 32 MB | 4096 B | 1.8V | `39 25 C2` |
+| `MX25U25673G_1.8` | 32 MB | 4096 B | 1.8V | `39 25 C2` |
 | `MX66U1G45G_1.8V` | 128 MB | 4096 B | 1.8V | `3B 25 C2` |
-| `MX66U51235F_1.8` | 64 MB | 4096 B | 3.3V | `3A 25 C2` |
+| `MX66U51235F_1.8` | 64 MB | 4096 B | 1.8V | `3A 25 C2` |
 
 </details>
 
@@ -1072,7 +1027,7 @@
 ### MXIC
 
 <details>
-<summary><strong>MXIC</strong> (220 models — click to expand / 클릭하여 펼치기)</summary>
+<summary><strong>MXIC</strong> (204 models — click to expand / 클릭하여 펼치기)</summary>
 
 | Model | Capacity | Page Size | Voltage | JEDEC ID |
 | :--- | ---: | ---: | :---: | :---: |
@@ -1270,22 +1225,6 @@
 | `MX25V8006E` | 1 MB | 4096 B | 3.3V | `14 20 C2` |
 | `MX25V8035` | 512 KB | 4096 B | 3.3V | `13 20 C2` |
 | `MX25V8035F` | 1 MB | 4096 B | 3.3V | `14 20 C2` |
-| `MX35LF1G24ADZ41` | 128 MB | 4096 B | 3.3V | `03 14 C2` |
-| `MX35LF1GE4AB` | 128 MB | 4096 B | 3.3V | `C2 12 C2` |
-| `MX35LF2G24ADZ41` | 256 MB | 4096 B | 3.3V | `03 24 C2` |
-| `MX35LF2GE4AD` | 256 MB | 4096 B | 3.3V | `03 26 C2` |
-| `MX35LF4G24ADZ41` | 512 MB | 4096 B | 3.3V | `03 35 C2` |
-| `MX35LF4GE4AD` | 512 MB | 4096 B | 3.3V | `03 37 C2` |
-| `MX35UF1G14AC_18` | 128 MB | 4096 B | 1.8V | `C2 90 C2` |
-| `MX35UF1G24AD_18` | 128 MB | 4096 B | 1.8V | `03 94 C2` |
-| `MX35UF1GE4AC_18` | 128 MB | 4096 B | 1.8V | `01 92 C2` |
-| `MX35UF1GE4AD_18` | 128 MB | 4096 B | 1.8V | `03 96 C2` |
-| `MX35UF2G14AC_18` | 256 MB | 4096 B | 1.8V | `C2 A0 C2` |
-| `MX35UF2G24AD_18` | 256 MB | 4096 B | 1.8V | `03 A4 C2` |
-| `MX35UF2GE4AC_18` | 256 MB | 4096 B | 1.8V | `01 A2 C2` |
-| `MX35UF2GE4AD_18` | 256 MB | 4096 B | 1.8V | `03 A6 C2` |
-| `MX35UF4G24AD_18` | 512 MB | 4096 B | 1.8V | `03 B5 C2` |
-| `MX35UF4GE4AD_18` | 512 MB | 4096 B | 1.8V | `03 B7 C2` |
 | `MX66L1G45G` | 128 MB | 4096 B | 3.3V | `3B 85 C2` |
 | `MX66L2G45G` | 256 MB | 4096 B | 1.8V | `3C 80 C2` |
 | `MX66L51235FM` | 64 MB | 4096 B | 3.3V | `3A 85 C2` |
@@ -1742,7 +1681,7 @@
 ### WINBOND
 
 <details>
-<summary><strong>WINBOND</strong> (154 models — click to expand / 클릭하여 펼치기)</summary>
+<summary><strong>WINBOND</strong> (140 models — click to expand / 클릭하여 펼치기)</summary>
 
 | Model | Capacity | Page Size | Voltage | JEDEC ID |
 | :--- | ---: | ---: | :---: | :---: |
@@ -1750,20 +1689,6 @@
 | `W25M512JV` | 64 MB | 4096 B | 1.8V | `19 61 EF` |
 | `W25M512JW` | 64 MB | 4096 B | 3.3V | `19 71 EF` |
 | `W25M512JW_18` | 64 MB | 4096 B | 1.8V | `19 61 EF` |
-| `W25N01GV` | 128 MB | 4096 B | 3.3V | `21 AA EF` |
-| `W25N01GW_18` | 128 MB | 4096 B | 1.8V | `21 BA EF` |
-| `W25N01JW_18` | 128 MB | 4096 B | 1.8V | `21 BC EF` |
-| `W25N01KV` | 128 MB | 4096 B | 3.3V | `21 AE EF` |
-| `W25N01KW_18` | 128 MB | 4096 B | 1.8V | `21 BE EF` |
-| `W25N01XX` | 128 MB | 4096 B | 3.3V | `21 40 EF` |
-| `W25N02JW_18` | 256 MB | 4096 B | 1.8V | `22 BF EF` |
-| `W25N02KV` | 256 MB | 4096 B | 3.3V | `22 AA EF` |
-| `W25N02KW_18` | 256 MB | 4096 B | 1.8V | `22 BA EF` |
-| `W25N04KV` | 512 MB | 4096 B | 3.3V | `23 AA EF` |
-| `W25N04KW_18` | 512 MB | 4096 B | 1.8V | `23 BA EF` |
-| `W25N04LW_18` | 512 MB | 4096 B | 1.8V | `23 B2 EF` |
-| `W25N512GV` | 64 MB | 4096 B | 3.3V | `20 AA EF` |
-| `W25N512GW_18` | 64 MB | 4096 B | 1.8V | `20 BA EF` |
 | `W25P10` | 64 KB | 4096 B | 3.3V | `10 30 EF` |
 | `W25P16` | 2 MB | 4096 B | 1.8V | `15 60 EF` |
 | `W25P20` | 256 KB | 4096 B | 3.3V | `12 30 EF` |
@@ -1822,8 +1747,8 @@
 | `W25Q64JV-IM-JM` | 8 MB | 4096 B | 3.3V | `17 70 EF` |
 | `W25Q64JV-IQ-JQ` | 8 MB | 4096 B | 3.3V | `17 40 EF` |
 | `W25Q64JW` | 8 MB | 4096 B | 3.3V | `17 30 EF` |
-| `W25Q64JW-IM_1.8` | 8 MB | 4096 B | 3.3V | `17 80 EF` |
-| `W25Q64JW-IQ_1.8` | 8 MB | 4096 B | 3.3V | `17 60 EF` |
+| `W25Q64JW-IM_1.8` | 8 MB | 4096 B | 1.8V | `17 80 EF` |
+| `W25Q64JW-IQ_1.8` | 8 MB | 4096 B | 1.8V | `17 60 EF` |
 | `W25Q80` | 1 MB | 4096 B | 3.3V | `14 50 EF` |
 | `W25Q80BL` | 1 MB | 4096 B | 3.3V | `14 20 EF` |
 | `W25Q80BV` | 1 MB | 4096 B | 3.3V | `14 30 EF` |
@@ -1975,7 +1900,7 @@
 ### XTX
 
 <details>
-<summary><strong>XTX</strong> (44 models — click to expand / 클릭하여 펼치기)</summary>
+<summary><strong>XTX</strong> (32 models — click to expand / 클릭하여 펼치기)</summary>
 
 | Model | Capacity | Page Size | Voltage | JEDEC ID |
 | :--- | ---: | ---: | :---: | :---: |
@@ -2011,18 +1936,6 @@
 | `XT25W08F` | 1 MB | 4096 B | 3.3V | `14 65 0B` |
 | `XT25W16F` | 2 MB | 4096 B | 3.3V | `15 65 0B` |
 | `XT25W32F` | 4 MB | 4096 B | 3.3V | `16 65 0B` |
-| `XT26G01A` | 128 MB | 4096 B | 3.3V | `0B E1 0B` |
-| `XT26G01C` | 128 MB | 4096 B | 3.3V | `0B 11 0B` |
-| `XT26G01D` | 128 MB | 4096 B | 3.3V | `0B 31 0B` |
-| `XT26G02C` | 256 MB | 4096 B | 3.3V | `0B 12 0B` |
-| `XT26G02D` | 256 MB | 4096 B | 3.3V | `0B 32 0B` |
-| `XT26G11C` | 128 MB | 4096 B | 3.3V | `0B 15 0B` |
-| `XT26G11D` | 128 MB | 4096 B | 3.3V | `0B 34 0B` |
-| `XT26G12D-B` | 256 MB | 4096 B | 3.3V | `0B 35 0B` |
-| `XT26Q01D_18` | 128 MB | 4096 B | 1.8V | `0B 51 0B` |
-| `XT26Q02D_18` | 256 MB | 4096 B | 1.8V | `0B 52 0B` |
-| `XT26Q04D` | 512 MB | 4096 B | 3.3V | `0B 53 0B` |
-| `XT26Q14D_18` | 512 MB | 4096 B | 1.8V | `0B 56 0B` |
 
 </details>
 

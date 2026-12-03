@@ -273,6 +273,14 @@ impl Xtw5Device {
         Ok(())
     }
 
+    /// Query persisted SPI clock setting from programmer (`Op 0x3A` with payload `0x0A`).
+    pub fn get_spi_speed(&self) -> Result<u8, String> {
+        let p = self.transceive(op::SET_SPI_SPEED, &[0x0A])?;
+        p.first()
+            .copied()
+            .ok_or_else(|| "Empty SPI speed query response".into())
+    }
+
     pub fn set_chip_params(&self, chip: &ChipRecord) -> Result<(), String> {
         let mut p = [0u8; 10];
         p[0] = chip.chip_type;
@@ -339,14 +347,32 @@ impl Xtw5Device {
     }
 
     /// 25-series High-Speed Read: Op34 (4KB chunks) + Raw Bulk IN with zero-alloc buffer and chunk retry.
-    pub fn read_chip<F>(&self, chip: &ChipRecord, cancel: &AtomicBool, mut on_progress: F) -> Result<Vec<u8>, String>
+    pub fn read_chip<F>(&self, chip: &ChipRecord, cancel: &AtomicBool, on_progress: F) -> Result<Vec<u8>, String>
+    where
+        F: FnMut(f32, String),
+    {
+        self.read_range(chip, chip.capacity as usize, cancel, on_progress)
+    }
+
+    /// Read the first `len` bytes of the chip (clamped to `chip.capacity`), speeding up partial verifies.
+    pub fn read_range<F>(
+        &self,
+        chip: &ChipRecord,
+        len: usize,
+        cancel: &AtomicBool,
+        mut on_progress: F,
+    ) -> Result<Vec<u8>, String>
     where
         F: FnMut(f32, String),
     {
         self.set_chip_params(chip)?;
         let _ = self.set_work_state(1);
 
-        let total = chip.capacity as usize;
+        let total = len.min(chip.capacity as usize);
+        if total == 0 {
+            let _ = self.set_work_state(0);
+            return Ok(Vec::new());
+        }
         let mut out = vec![0u8; total];
         let mut tx_buf = Vec::with_capacity(24);
         let start = Instant::now();
@@ -452,8 +478,13 @@ impl Xtw5Device {
                 if cancel.load(Ordering::Relaxed) {
                     return Err("Cancelled by user".into());
                 }
-                let chunk = 1024usize;
-                let copy_len = (total - offset).min(chunk);
+                let max_chunk = 1024usize.min(chip.capacity as usize);
+                let copy_len = (total - offset).min(max_chunk);
+                let chunk = if offset + max_chunk <= chip.capacity as usize {
+                    max_chunk
+                } else {
+                    copy_len
+                };
                 let slice = &data[offset..offset + copy_len];
 
                 if skip_ff && slice.iter().all(|&b| b == 0xFF) {
@@ -477,7 +508,13 @@ impl Xtw5Device {
                         let ok_chunk = (|| -> Result<(), String> {
                             self.write_raw(&tx_buf)?;
                             let n = self.read_raw(&mut rx_buf)?;
-                            let _ = parse_packet(&rx_buf[..n])?;
+                            let (_, ack) = parse_packet(&rx_buf[..n])?;
+                            if !ack.is_empty() && ack[0] != 0x00 {
+                                return Err(format!(
+                                    "Write ACK error 0x{:02X} at 0x{:08X}",
+                                    ack[0], offset
+                                ));
+                            }
                             Ok(())
                         })();
                         match ok_chunk {
@@ -512,5 +549,63 @@ impl Xtw5Device {
 
         let _ = self.set_work_state(if res.is_ok() { 0 } else { 3 });
         res.map(|()| (written_bytes, skipped_bytes))
+    }
+}
+
+#[cfg(test)]
+mod hw_tests {
+    use super::*;
+    use crate::protocol::crc32_ieee;
+
+    /// Full live hardware E2E test on a mounted test chip (run with `-- --ignored --nocapture`).
+    #[test]
+    #[ignore]
+    fn live_hw_e2e_detect_erase_write_verify_saferead() {
+        let cancel = AtomicBool::new(false);
+        let dev = Xtw5Device::open().expect("XTW-5 not connected");
+        let info = dev.get_info().expect("get_info failed");
+        assert!(!info.name.starts_with("BOOT"), "Device in BOOT mode: {}", info.name);
+        println!("Connected: {} | HW: {} | S/N: {}", info.name, info.hw_version, info.serial);
+
+        let orig_spd = dev.get_spi_speed().expect("get_spi_speed failed");
+        dev.set_spi_speed(2).expect("set 9MHz failed");
+        assert_eq!(dev.get_spi_speed().unwrap(), 2);
+
+        let det = dev.detect_chip().expect("detect_chip failed");
+        println!("Detected JEDEC: {:02X} {:02X} {:02X}", det.jedec[0], det.jedec[1], det.jedec[2]);
+        let chip = ChipRecord::generic_25_from_jedec(det.jedec);
+
+        // 1. Erase chip
+        dev.erase_chip(&chip, &cancel, |_, _| {}).expect("erase_chip failed");
+        // 2. Verify first 16KB is blank (0xFF)
+        let blank16k = dev.read_range(&chip, 16384, &cancel, |_, _| {}).expect("read blank failed");
+        assert!(blank16k.iter().all(|&b| b == 0xFF), "Chip not blank after erase!");
+
+        // 3. Write 16KB pattern (mix of data + 4KB all-0xFF hole to test skip_ff)
+        let mut pat = vec![0xFFu8; 16384];
+        for i in 0..4096 {
+            pat[i] = ((i * 37 + 13) & 0xFF) as u8;
+        }
+        // 4096..8192 stays 0xFF (should be skipped by skip_ff=true!)
+        for i in 8192..16384 {
+            pat[i] = ((i ^ 0xA5) & 0xFF) as u8;
+        }
+        let (written, skipped) = dev
+            .write_chip(&chip, &pat, true, &cancel, |_, _| {})
+            .expect("write_chip failed");
+        assert_eq!(written, 12288);
+        assert_eq!(skipped, 4096);
+
+        // 4. Verify & Safe Read x2 cross-check
+        let pass1 = dev.read_range(&chip, pat.len(), &cancel, |_, _| {}).expect("read pass1 failed");
+        let pass2 = dev.read_range(&chip, pat.len(), &cancel, |_, _| {}).expect("read pass2 failed");
+        assert_eq!(pass1, pat, "Verify mismatch vs written pattern!");
+        assert_eq!(pass1, pass2, "Safe Read x2 mismatch!");
+        println!(
+            "E2E PASSED: 16KB write (12KB written + 4KB 0xFF skipped), verify & Safe Read x2 0 mismatches (CRC32 {:08X})",
+            crc32_ieee(&pass1)
+        );
+
+        let _ = dev.set_spi_speed(orig_spd);
     }
 }

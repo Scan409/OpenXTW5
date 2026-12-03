@@ -13,9 +13,10 @@ use eframe::egui::{
 };
 use i18n::Lang;
 use icons::{icon_button, IconKind};
+use protocol::{crc32_ieee, find_pattern, parse_hex_bytes, strip_aptio_capsule};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
@@ -29,6 +30,10 @@ const SPEEDS: &[(&str, u8)] = &[
 ];
 
 const CAPACITIES: &[(&str, u32)] = &[
+    ("4 KB (32 Kbit)", 4 * 1024),
+    ("8 KB (64 Kbit)", 8 * 1024),
+    ("16 KB (128 Kbit)", 16 * 1024),
+    ("32 KB (256 Kbit)", 32 * 1024),
     ("64 KB (512 Kbit)", 64 * 1024),
     ("128 KB (1 Mbit)", 128 * 1024),
     ("256 KB (2 Mbit)", 256 * 1024),
@@ -50,11 +55,11 @@ const VOLTAGES: &[(&str, u16)] = &[
     ("5.0V (5000 mV)", 5000),
 ];
 
-const PAGE_SIZES: &[u16] = &[256, 512];
+const PAGE_SIZES: &[u16] = &[32, 64, 128, 256, 512];
 
 struct ChipEditorState {
-    /// None = Add new chip, Some((orig_manuf, orig_name)) = Edit existing chip
-    editing_key: Option<(String, String)>,
+    /// None = Add new chip, Some(db_index) = Edit existing chip at index
+    editing_idx: Option<usize>,
     manuf: String,
     name: String,
     capacity: u32,
@@ -62,6 +67,13 @@ struct ChipEditorState {
     voltage_mv: u16,
     jedec_hex: String,
     error: Option<String>,
+}
+
+#[derive(Clone, Copy)]
+enum PendingAction {
+    Erase,
+    Write,
+    Auto,
 }
 
 #[derive(Clone, Copy)]
@@ -172,6 +184,7 @@ struct OpenXtw5App {
     lang: Lang,
     dark_mode: bool,
     auto_opts: AutoOptions,
+    safe_read_x2: bool,
 
     db: ChipDb,
     db_path: PathBuf,
@@ -180,16 +193,23 @@ struct OpenXtw5App {
     search_query: String,
     filtered_indices: Vec<usize>,
     last_filter_key: (String, String),
-    selected_chip: Option<ChipRecord>,
+    selected_chip_idx: Option<usize>,
+    generic_chip: Option<ChipRecord>,
     last_detected_jedec: Option<[u8; 3]>,
     chip_editor: Option<ChipEditorState>,
     confirm_delete: bool,
+    pending_confirm: Option<(PendingAction, String)>,
     selected_speed: usize,
 
     dev_info: Option<DeviceInfo>,
     buffer: Vec<u8>,
+    buffer_loaded: bool,
     checksum: u32,
+    crc32: u32,
     goto_input: String,
+    find_input: String,
+    find_ascii: bool,
+    last_find_offset: Option<usize>,
     scroll_to_row: Option<usize>,
 
     busy: bool,
@@ -232,17 +252,20 @@ impl OpenXtw5App {
         let vendors: Vec<String> = vendor_set.into_iter().collect();
         let filtered_indices: Vec<usize> = (0..db.chips.len()).collect();
 
-        let default_chip = db
+        let default_idx = db
             .chips
             .iter()
-            .find(|c| c.name == "MX25L12873F")
-            .cloned()
-            .or_else(|| db.chips.first().cloned());
+            .position(|c| c.name == "MX25L12873F")
+            .or_else(|| if db.chips.is_empty() { None } else { Some(0) });
+
+        let init_buf = vec![0xFF; 4096];
+        let init_crc32 = crc32_ieee(&init_buf);
 
         let mut app = Self {
             lang: Lang::Ko,
             dark_mode: false,
             auto_opts: AutoOptions::default(),
+            safe_read_x2: false,
             db,
             db_path,
             filtered_indices,
@@ -250,15 +273,22 @@ impl OpenXtw5App {
             selected_vendor: String::new(),
             search_query: String::new(),
             last_filter_key: (String::new(), String::new()),
-            selected_chip: default_chip,
+            selected_chip_idx: default_idx,
+            generic_chip: None,
             last_detected_jedec: None,
             chip_editor: None,
             confirm_delete: false,
+            pending_confirm: None,
             selected_speed: 0, // 9 MHz default
             dev_info: None,
-            buffer: vec![0xFF; 4096],
+            buffer: init_buf,
+            buffer_loaded: false,
             checksum: 0x000FF000,
+            crc32: init_crc32,
             goto_input: String::new(),
+            find_input: String::new(),
+            find_ascii: false,
+            last_find_offset: None,
             scroll_to_row: None,
             busy: false,
             progress: 0.0,
@@ -271,21 +301,24 @@ impl OpenXtw5App {
         app
     }
 
+    fn current_chip(&self) -> Option<&ChipRecord> {
+        self.selected_chip_idx
+            .and_then(|i| self.db.chips.get(i))
+            .or(self.generic_chip.as_ref())
+    }
+
     fn rebuild_db_views(&mut self) {
         let vendor_set: BTreeSet<String> = self.db.chips.iter().map(|c| c.manuf.clone()).collect();
         self.vendors = vendor_set.into_iter().collect();
         if !self.selected_vendor.is_empty() && !self.vendors.contains(&self.selected_vendor) {
             self.selected_vendor.clear();
         }
-        // Invalidate filter cache so refresh_filter_if_needed recomputes immediately
         self.last_filter_key = ("\x00".into(), "\x00".into());
         self.refresh_filter_if_needed();
     }
 
     fn open_add_chip_modal(&mut self) {
-        let default_manuf = self
-            .selected_vendor
-            .clone();
+        let default_manuf = self.selected_vendor.clone();
         let default_jedec = self
             .last_detected_jedec
             .map(|j| format!("{:02X} {:02X} {:02X}", j[0], j[1], j[2]))
@@ -295,7 +328,7 @@ impl OpenXtw5App {
             .map(|j| ChipRecord::generic_25_from_jedec(j).capacity)
             .unwrap_or(16 * 1024 * 1024);
         self.chip_editor = Some(ChipEditorState {
-            editing_key: None,
+            editing_idx: None,
             manuf: default_manuf,
             name: String::new(),
             capacity: default_cap,
@@ -307,7 +340,10 @@ impl OpenXtw5App {
     }
 
     fn open_edit_chip_modal(&mut self) {
-        let Some(c) = self.selected_chip.clone() else {
+        let Some(idx) = self.selected_chip_idx else {
+            return;
+        };
+        let Some(c) = self.db.chips.get(idx).cloned() else {
             return;
         };
         let jedec_hex = c
@@ -320,7 +356,7 @@ impl OpenXtw5App {
             _ => 3300,
         };
         self.chip_editor = Some(ChipEditorState {
-            editing_key: Some((c.manuf.clone(), c.name.clone())),
+            editing_idx: Some(idx),
             manuf: c.manuf,
             name: c.name,
             capacity: c.capacity,
@@ -344,26 +380,10 @@ impl OpenXtw5App {
         };
         let new_manuf = ed.manuf.trim().to_uppercase();
         let new_name = ed.name.trim().to_string();
-        let editing_key = ed.editing_key.clone();
+        let editing_idx = ed.editing_idx;
 
-        // Check duplicate (manuf, name) unless editing that same entry
-        let dup = self.db.chips.iter().any(|c| {
-            c.manuf.eq_ignore_ascii_case(&new_manuf)
-                && c.name.eq_ignore_ascii_case(&new_name)
-                && editing_key.as_ref() != Some(&(c.manuf.clone(), c.name.clone()))
-        });
-        if dup {
-            ed.error = Some(format!("Chip {} {} already exists in DB", new_manuf, new_name));
-            return;
-        }
-
-        let updated_chip = if let Some((orig_m, orig_n)) = editing_key {
-            if let Some(existing) = self
-                .db
-                .chips
-                .iter_mut()
-                .find(|c| c.manuf == orig_m && c.name == orig_n)
-            {
+        let updated_chip = if let Some(idx) = editing_idx {
+            if let Some(existing) = self.db.chips.get_mut(idx) {
                 if let Err(e) = existing.update_spi25(
                     &new_manuf,
                     &new_name,
@@ -377,25 +397,20 @@ impl OpenXtw5App {
                 }
                 existing.clone()
             } else {
-                match ChipRecord::new_spi25(
-                    &new_manuf,
-                    &new_name,
-                    ed.capacity,
-                    ed.page_size,
-                    ed.voltage_mv,
-                    jedec,
-                ) {
-                    Ok(rec) => {
-                        self.db.chips.push(rec.clone());
-                        rec
-                    }
-                    Err(e) => {
-                        ed.error = Some(e);
-                        return;
-                    }
-                }
+                return;
             }
         } else {
+            // Prevent exact duplicate (manuf, name, capacity, jedec) on Add
+            let dup = self.db.chips.iter().any(|c| {
+                c.manuf.eq_ignore_ascii_case(&new_manuf)
+                    && c.name.eq_ignore_ascii_case(&new_name)
+                    && c.capacity == ed.capacity
+                    && c.jedec == jedec
+            });
+            if dup {
+                ed.error = Some(format!("Identical entry {} {} already exists", new_manuf, new_name));
+                return;
+            }
             match ChipRecord::new_spi25(
                 &new_manuf,
                 &new_name,
@@ -423,9 +438,15 @@ impl OpenXtw5App {
         }
 
         self.chip_editor = None;
+        self.generic_chip = None;
         self.selected_vendor = updated_chip.manuf.clone();
         self.search_query.clear();
-        self.selected_chip = Some(updated_chip.clone());
+        self.selected_chip_idx = self.db.chips.iter().position(|c| {
+            c.manuf == updated_chip.manuf
+                && c.name == updated_chip.name
+                && c.capacity == updated_chip.capacity
+                && c.jedec == updated_chip.jedec
+        });
         self.rebuild_db_views();
         self.log(format!(
             "[OK] Saved to DB: {} {} ({}, {}, JEDEC {})",
@@ -438,23 +459,131 @@ impl OpenXtw5App {
     }
 
     fn delete_selected_chip(&mut self) {
-        let Some(sel) = self.selected_chip.clone() else {
+        let Some(idx) = self.selected_chip_idx else {
             return;
         };
-        let before = self.db.chips.len();
-        self.db
-            .chips
-            .retain(|c| !(c.manuf == sel.manuf && c.name == sel.name));
-        if self.db.chips.len() == before {
+        if idx >= self.db.chips.len() {
             return;
         }
+        let removed = self.db.chips.remove(idx);
         if let Err(e) = self.db.save(&self.db_path) {
+            self.db.chips.insert(idx, removed);
             self.log(format!("[ERR] DB save failed: {}", e));
             return;
         }
-        self.selected_chip = self.db.chips.first().cloned();
+        self.selected_chip_idx = if self.db.chips.is_empty() {
+            None
+        } else {
+            Some(idx.min(self.db.chips.len() - 1))
+        };
         self.rebuild_db_views();
-        self.log(format!("[OK] Deleted from DB: {} {}", sel.manuf, sel.name));
+        self.log(format!(
+            "[OK] Deleted from DB: {} {} ({})",
+            removed.manuf,
+            removed.name,
+            removed.capacity_label()
+        ));
+    }
+
+    fn load_rom_file(&mut self, path: &Path) {
+        match std::fs::read(path) {
+            Ok(mut data) => {
+                let fname = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| path.display().to_string());
+                if let Some(stripped) = strip_aptio_capsule(&data) {
+                    let raw_len = data.len();
+                    let body = stripped.to_vec();
+                    self.log(format!(
+                        "[OK] Stripped 2048 B UEFI Capsule header from {} ({} -> {} bytes)",
+                        fname,
+                        raw_len,
+                        body.len()
+                    ));
+                    data = body;
+                } else {
+                    self.log(format!("[OK] Opened: {} ({} bytes)", fname, data.len()));
+                }
+                self.set_buffer(data, true);
+            }
+            Err(e) => self.log(format!("[ERR] Open error: {}", e)),
+        }
+    }
+
+    fn compare_with_file(&mut self, path: &Path) {
+        match std::fs::read(path) {
+            Ok(mut other) => {
+                let fname = path
+                    .file_name()
+                    .map(|n| n.to_string_lossy().to_string())
+                    .unwrap_or_else(|| path.display().to_string());
+                if let Some(stripped) = strip_aptio_capsule(&other) {
+                    other = stripped.to_vec();
+                }
+                let min_len = self.buffer.len().min(other.len());
+                let mut diff_count = self.buffer.len().abs_diff(other.len());
+                let mut first_diff: Option<usize> = None;
+                for i in 0..min_len {
+                    if self.buffer[i] != other[i] {
+                        if first_diff.is_none() {
+                            first_diff = Some(i);
+                        }
+                        diff_count += 1;
+                    }
+                }
+                if first_diff.is_none() && self.buffer.len() != other.len() {
+                    first_diff = Some(min_len);
+                }
+                if diff_count == 0 {
+                    self.log(format!(
+                        "[OK] Compare PASSED: 100% identical to {} ({} B, CRC32 {:08X})",
+                        fname,
+                        other.len(),
+                        crc32_ieee(&other)
+                    ));
+                } else {
+                    let off = first_diff.unwrap_or(0);
+                    self.scroll_to_row = Some(off / 16);
+                    self.log(format!(
+                        "[WARN] Compare DIFF vs {}: {} byte(s) differ (buf={} B, file={} B, first diff @ 0x{:08X})",
+                        fname,
+                        diff_count,
+                        self.buffer.len(),
+                        other.len(),
+                        off
+                    ));
+                }
+            }
+            Err(e) => self.log(format!("[ERR] Compare read error: {}", e)),
+        }
+    }
+
+    fn do_find(&mut self) {
+        let needle = if self.find_ascii {
+            if self.find_input.is_empty() {
+                self.log("[ERR] Search text is empty.");
+                return;
+            }
+            self.find_input.as_bytes().to_vec()
+        } else {
+            match parse_hex_bytes(&self.find_input) {
+                Ok(v) => v,
+                Err(e) => {
+                    self.log(format!("[ERR] {}", e));
+                    return;
+                }
+            }
+        };
+        let start = self.last_find_offset.map(|o| o + 1).unwrap_or(0);
+        if let Some(pos) = find_pattern(&self.buffer, &needle, start) {
+            self.last_find_offset = Some(pos);
+            self.scroll_to_row = Some(pos / 16);
+            self.log(format!("[OK] Found match at 0x{:08X}", pos));
+        } else {
+            self.last_find_offset = None;
+            self.log("[WARN] Pattern not found in buffer.");
+        }
     }
 
     fn refresh_filter_if_needed(&mut self) {
@@ -487,13 +616,16 @@ impl OpenXtw5App {
         }
     }
 
-    fn set_buffer(&mut self, data: Vec<u8>) {
+    fn set_buffer(&mut self, data: Vec<u8>, loaded: bool) {
         let mut sum: u32 = 0;
         for &b in &data {
             sum = sum.wrapping_add(b as u32);
         }
         self.checksum = sum;
+        self.crc32 = crc32_ieee(&data);
         self.buffer = data;
+        self.buffer_loaded = loaded;
+        self.last_find_offset = None;
     }
 
     fn format_size(bytes: usize) -> String {
@@ -518,10 +650,18 @@ impl OpenXtw5App {
                         self.dev_info = None;
                         return;
                     }
-                    let _ = dev.set_spi_speed(SPEEDS[self.selected_speed].1);
+                    // Sync UI SPI clock with device's persisted setting (Op 0x3A 0x0A)
+                    if let Ok(hw_spd) = dev.get_spi_speed() {
+                        if let Some(idx) = SPEEDS.iter().position(|(_, code)| *code == hw_spd) {
+                            self.selected_speed = idx;
+                        }
+                    }
                     self.log(format!(
-                        "[OK] Connected: {} (HW: {}, S/N: {})",
-                        info.name, info.hw_version, info.serial
+                        "[OK] Connected: {} (HW: {}, S/N: {}, SPI: {})",
+                        info.name,
+                        info.hw_version,
+                        info.serial,
+                        SPEEDS[self.selected_speed].0
                     ));
                     self.dev_info = Some(info);
                 }
@@ -533,6 +673,22 @@ impl OpenXtw5App {
             Err(e) => {
                 self.dev_info = None;
                 self.log(format!("[ERR] {}", e));
+            }
+        }
+    }
+
+    fn apply_spi_speed_now(&mut self) {
+        if self.dev_info.is_none() || self.busy {
+            return;
+        }
+        let (label, code) = SPEEDS[self.selected_speed];
+        match Xtw5Device::open().and_then(|d| d.set_spi_speed(code)) {
+            Ok(()) => self.log(format!("[OK] SPI speed set to {}", label)),
+            Err(e) => {
+                if e.contains("not found") || e.contains("WritePipe") || e.contains("ReadPipe") {
+                    self.dev_info = None;
+                }
+                self.log(format!("[ERR] SPI speed change failed: {}", e));
             }
         }
     }
@@ -559,7 +715,7 @@ impl OpenXtw5App {
 
     fn start_detect(&mut self, ctx: egui::Context) {
         let db_clone = self.db.chips.clone();
-        let cur_sel = self.selected_chip.clone();
+        let cur_sel = self.current_chip().cloned();
         let speed = SPEEDS[self.selected_speed].1;
         self.spawn_task(ctx, move |tx, _| {
             let res = (|| -> Result<String, String> {
@@ -576,12 +732,11 @@ impl OpenXtw5App {
                         det.jedec[0], det.jedec[1], det.jedec[2]
                     )));
                 }
-                // Keep currently selected model if it matches the detected JEDEC ID; otherwise pick first match
                 let chip = cur_sel
                     .and_then(|s| {
                         matches
                             .iter()
-                            .find(|c| c.manuf == s.manuf && c.name == s.name)
+                            .find(|c| c.manuf == s.manuf && c.name == s.name && c.capacity == s.capacity)
                             .copied()
                     })
                     .or_else(|| matches.first().copied())
@@ -606,29 +761,58 @@ impl OpenXtw5App {
     }
 
     fn start_read(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.selected_chip.clone() else {
+        let Some(chip) = self.current_chip().cloned() else {
             self.log("[ERR] Select or detect a chip first.");
             return;
         };
         let speed = SPEEDS[self.selected_speed].1;
+        let verify_x2 = self.safe_read_x2;
         self.spawn_task(ctx.clone(), move |tx, cancel| {
             let res = (|| -> Result<String, String> {
                 let dev = Xtw5Device::open()?;
                 let _ = dev.set_spi_speed(speed);
-                let data = dev.read_chip(&chip, &cancel, |p, s| {
-                    let _ = tx.send(WorkerMsg::Progress(p, format!("Read: {}", s)));
-                    ctx.request_repaint();
-                })?;
-                let len = data.len();
-                let _ = tx.send(WorkerMsg::ReadDone(data));
-                Ok(format!("Read complete ({} KB)", len / 1024))
+                if verify_x2 {
+                    let _ = tx.send(WorkerMsg::Log("[Safe Read] Pass 1/2 reading...".into()));
+                    let pass1 = dev.read_chip(&chip, &cancel, |p, s| {
+                        let _ = tx.send(WorkerMsg::Progress(p * 0.5, format!("Read 1/2: {}", s)));
+                        ctx.request_repaint();
+                    })?;
+                    let _ = tx.send(WorkerMsg::Log("[Safe Read] Pass 2/2 cross-checking...".into()));
+                    let pass2 = dev.read_chip(&chip, &cancel, |p, s| {
+                        let _ = tx.send(WorkerMsg::Progress(0.5 + p * 0.5, format!("Read 2/2: {}", s)));
+                        ctx.request_repaint();
+                    })?;
+                    if let Some(idx) = pass1.iter().zip(pass2.iter()).position(|(a, b)| a != b) {
+                        return Err(format!(
+                            "Safe Read x2 MISMATCH at 0x{:08X} (pass1=0x{:02X}, pass2=0x{:02X}) — check SOP8 clip or lower SPI clock!",
+                            idx, pass1[idx], pass2[idx]
+                        ));
+                    }
+                    let len = pass1.len();
+                    let crc = crc32_ieee(&pass1);
+                    let _ = tx.send(WorkerMsg::ReadDone(pass1));
+                    Ok(format!(
+                        "Safe Read x2 PASSED ({} KB, 0 mismatches, CRC32 {:08X})",
+                        len / 1024,
+                        crc
+                    ))
+                } else {
+                    let data = dev.read_chip(&chip, &cancel, |p, s| {
+                        let _ = tx.send(WorkerMsg::Progress(p, format!("Read: {}", s)));
+                        ctx.request_repaint();
+                    })?;
+                    let len = data.len();
+                    let crc = crc32_ieee(&data);
+                    let _ = tx.send(WorkerMsg::ReadDone(data));
+                    Ok(format!("Read complete ({} KB, CRC32 {:08X})", len / 1024, crc))
+                }
             })();
             let _ = tx.send(WorkerMsg::Done(res));
         });
     }
 
     fn start_blank_check(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.selected_chip.clone() else {
+        let Some(chip) = self.current_chip().cloned() else {
             self.log("[ERR] Select or detect a chip first.");
             return;
         };
@@ -651,8 +835,68 @@ impl OpenXtw5App {
         });
     }
 
+    fn request_destructive(&mut self, action: PendingAction, ctx: egui::Context) {
+        let Some(chip) = self.current_chip().cloned() else {
+            self.log("[ERR] Select or detect a chip first.");
+            return;
+        };
+        let ko = self.lang == Lang::Ko;
+        let msg = match action {
+            PendingAction::Erase => {
+                if ko {
+                    format!("{} {} ({}) 칩 전체를 지우시겠습니까?", chip.manuf, chip.name, chip.capacity_label())
+                } else {
+                    format!("Erase entire chip {} {} ({})?", chip.manuf, chip.name, chip.capacity_label())
+                }
+            }
+            PendingAction::Write | PendingAction::Auto => {
+                let needs_buf = matches!(action, PendingAction::Write)
+                    || self.auto_opts.write
+                    || self.auto_opts.verify;
+                if needs_buf && !self.buffer_loaded {
+                    if ko {
+                        "파일을 열거나 칩을 읽지 않은 기본 빈 버퍼(4 KB 0xFF) 상태입니다.\n정말 그대로 진행하시겠습니까?".into()
+                    } else {
+                        "Buffer still holds the default 4 KB 0xFF placeholder (no file opened).\nProceed anyway?".into()
+                    }
+                } else if needs_buf && self.buffer.len() != chip.capacity as usize {
+                    if self.buffer.len() > chip.capacity as usize {
+                        self.log(format!(
+                            "[ERR] Buffer ({} B) exceeds chip capacity ({} B).",
+                            self.buffer.len(),
+                            chip.capacity
+                        ));
+                        return;
+                    }
+                    if ko {
+                        format!(
+                            "버퍼 크기({} B)가 칩 용량({} B)보다 작습니다.\n앞부분만 기록/검증합니다. 계속하시겠습니까?",
+                            self.buffer.len(),
+                            chip.capacity
+                        )
+                    } else {
+                        format!(
+                            "Buffer size ({} B) is smaller than chip capacity ({} B).\nOnly the leading region will be written/verified. Continue?",
+                            self.buffer.len(),
+                            chip.capacity
+                        )
+                    }
+                } else {
+                    // Exact capacity match on a loaded file -> execute immediately without extra click
+                    match action {
+                        PendingAction::Write => self.start_write(ctx),
+                        PendingAction::Auto => self.start_auto(ctx),
+                        PendingAction::Erase => self.start_erase(ctx),
+                    }
+                    return;
+                }
+            }
+        };
+        self.pending_confirm = Some((action, msg));
+    }
+
     fn start_erase(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.selected_chip.clone() else {
+        let Some(chip) = self.current_chip().cloned() else {
             self.log("[ERR] Select or detect a chip first.");
             return;
         };
@@ -672,7 +916,7 @@ impl OpenXtw5App {
     }
 
     fn start_write(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.selected_chip.clone() else {
+        let Some(chip) = self.current_chip().cloned() else {
             self.log("[ERR] Select or detect a chip first.");
             return;
         };
@@ -705,7 +949,7 @@ impl OpenXtw5App {
     }
 
     fn start_verify(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.selected_chip.clone() else {
+        let Some(chip) = self.current_chip().cloned() else {
             self.log("[ERR] Select or detect a chip first.");
             return;
         };
@@ -727,13 +971,13 @@ impl OpenXtw5App {
             let res = (|| -> Result<String, String> {
                 let dev = Xtw5Device::open()?;
                 let _ = dev.set_spi_speed(speed);
-                let actual = dev.read_chip(&chip, &cancel, |p, s| {
+                let actual = dev.read_range(&chip, expected.len(), &cancel, |p, s| {
                     let _ = tx.send(WorkerMsg::Progress(p, format!("Verify: {}", s)));
                     ctx.request_repaint();
                 })?;
                 if expected.len() > actual.len() {
                     return Err(format!(
-                        "Verify FAILED: buffer ({} B) > chip ({} B)",
+                        "Verify FAILED: buffer ({} B) > read ({} B)",
                         expected.len(),
                         actual.len()
                     ));
@@ -753,7 +997,7 @@ impl OpenXtw5App {
     }
 
     fn start_auto(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.selected_chip.clone() else {
+        let Some(chip) = self.current_chip().cloned() else {
             self.log("[ERR] Select or detect a chip first.");
             return;
         };
@@ -816,7 +1060,6 @@ impl OpenXtw5App {
                 if opts.write {
                     cur_step += 1;
                     let base = (cur_step - 1) as f32 * step_weight;
-                    // Only allow 0xFF block skip if Erase or Blank confirmed the chip is clean
                     let safe_skip_ff = opts.skip_ff && (opts.erase || opts.blank);
                     let _ = tx.send(WorkerMsg::Log(format!(
                         "[Auto {}/{}] Writing (skip_ff={})...",
@@ -840,12 +1083,11 @@ impl OpenXtw5App {
                     cur_step += 1;
                     let base = (cur_step - 1) as f32 * step_weight;
                     let _ = tx.send(WorkerMsg::Log(format!("[Auto {}/{}] Verifying...", cur_step, total_steps)));
-                    let actual = dev.read_chip(&chip, &cancel, |p, s| {
+                    let actual = dev.read_range(&chip, expected.len(), &cancel, |p, s| {
                         let _ = tx.send(WorkerMsg::Progress(base + p * step_weight, format!("Verify: {}", s)));
                         ctx.request_repaint();
                     })?;
-                    let check_len = expected.len().min(actual.len());
-                    for i in 0..check_len {
+                    for i in 0..expected.len() {
                         if actual[i] != expected[i] {
                             return Err(format!(
                                 "Verify FAILED at 0x{:08X}: expected 0x{:02X}, read 0x{:02X}",
@@ -875,13 +1117,21 @@ impl OpenXtw5App {
                     WorkerMsg::Log(s) => pending_logs.push(s),
                     WorkerMsg::Detected(chip, jedec) => {
                         self.last_detected_jedec = Some(jedec);
-                        if self.vendors.contains(&chip.manuf) {
+                        if let Some(idx) = self.db.chips.iter().position(|c| {
+                            c.manuf == chip.manuf
+                                && c.name == chip.name
+                                && c.capacity == chip.capacity
+                                && c.jedec == chip.jedec
+                        }) {
+                            self.selected_chip_idx = Some(idx);
+                            self.generic_chip = None;
                             self.selected_vendor = chip.manuf.clone();
                         } else {
+                            self.selected_chip_idx = None;
+                            self.generic_chip = Some(chip);
                             self.selected_vendor.clear();
                         }
                         self.search_query.clear();
-                        self.selected_chip = Some(chip);
                     }
                     WorkerMsg::ReadDone(data) => {
                         let mut sum: u32 = 0;
@@ -889,7 +1139,10 @@ impl OpenXtw5App {
                             sum = sum.wrapping_add(b as u32);
                         }
                         self.checksum = sum;
+                        self.crc32 = crc32_ieee(&data);
                         self.buffer = data;
+                        self.buffer_loaded = true;
+                        self.last_find_offset = None;
                     }
                     WorkerMsg::Done(res) => {
                         finished = true;
@@ -900,6 +1153,12 @@ impl OpenXtw5App {
                                 pending_logs.push(format!("[OK] {}", m));
                             }
                             Err(e) => {
+                                if e.contains("not found")
+                                    || e.contains("WritePipe")
+                                    || e.contains("ReadPipe")
+                                {
+                                    self.dev_info = None;
+                                }
                                 self.progress_text = e.clone();
                                 pending_logs.push(format!("[ERR] {}", e));
                             }
@@ -922,10 +1181,25 @@ impl eframe::App for OpenXtw5App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_worker();
         self.refresh_filter_if_needed();
+
+        // Drag-and-drop ROM/BIOS file loading (.bin / .rom / .cap)
+        if !self.busy {
+            let dropped: Vec<PathBuf> = ctx.input(|i| {
+                i.raw
+                    .dropped_files
+                    .iter()
+                    .filter_map(|f| f.path.clone())
+                    .collect()
+            });
+            if let Some(first) = dropped.first() {
+                self.load_rom_file(first);
+            }
+        }
+
         let t = self.lang.t();
         let th = if self.dark_mode { Theme::dark() } else { Theme::light() };
 
-        // 1. Top Icon Toolbar + Auto Flash Options Strip
+        // 1. Top Icon Toolbar + Options Strip
         egui::TopBottomPanel::top("toolbar")
             .frame(
                 Frame::none()
@@ -943,17 +1217,7 @@ impl eframe::App for OpenXtw5App {
                             .add_filter("ROM/Binary", &["bin", "rom", "cap"])
                             .pick_file()
                         {
-                            match std::fs::read(&path) {
-                                Ok(data) => {
-                                    self.log(format!(
-                                        "[OK] Opened: {} ({} bytes)",
-                                        path.display(),
-                                        data.len()
-                                    ));
-                                    self.set_buffer(data);
-                                }
-                                Err(e) => self.log(format!("[ERR] Open error: {}", e)),
-                            }
+                            self.load_rom_file(&path);
                         }
                     }
                     if icon_button(ui, IconKind::Save, t.save, !self.busy, th.dark, None).clicked() {
@@ -965,7 +1229,9 @@ impl eframe::App for OpenXtw5App {
                             match std::fs::write(&path, &self.buffer) {
                                 Ok(()) => self.log(format!(
                                     "[OK] Saved: {} ({} bytes)",
-                                    path.display(),
+                                    path.file_name()
+                                        .map(|n| n.to_string_lossy().to_string())
+                                        .unwrap_or_else(|| path.display().to_string()),
                                     self.buffer.len()
                                 )),
                                 Err(e) => self.log(format!("[ERR] Save error: {}", e)),
@@ -994,10 +1260,10 @@ impl eframe::App for OpenXtw5App {
                         self.start_blank_check(ctx.clone());
                     }
                     if icon_button(ui, IconKind::Erase, t.erase, !self.busy, th.dark, None).clicked() {
-                        self.start_erase(ctx.clone());
+                        self.request_destructive(PendingAction::Erase, ctx.clone());
                     }
                     if icon_button(ui, IconKind::Write, t.write, !self.busy, th.dark, None).clicked() {
-                        self.start_write(ctx.clone());
+                        self.request_destructive(PendingAction::Write, ctx.clone());
                     }
                     if icon_button(ui, IconKind::Verify, t.verify, !self.busy, th.dark, None).clicked() {
                         self.start_verify(ctx.clone());
@@ -1015,7 +1281,7 @@ impl eframe::App for OpenXtw5App {
                     )
                     .clicked()
                     {
-                        self.start_auto(ctx.clone());
+                        self.request_destructive(PendingAction::Auto, ctx.clone());
                     }
                     if icon_button(
                         ui,
@@ -1067,6 +1333,8 @@ impl eframe::App for OpenXtw5App {
                                 ui.checkbox(&mut self.auto_opts.verify, t.verify);
                                 ui.separator();
                                 ui.checkbox(&mut self.auto_opts.skip_ff, t.skip_ff);
+                                ui.separator();
+                                ui.checkbox(&mut self.safe_read_x2, t.safe_read_x2);
                             });
                         });
                     });
@@ -1088,10 +1356,24 @@ impl eframe::App for OpenXtw5App {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         ui.label(
                             RichText::new(format!("{}: {:08X}H", t.checksum, self.checksum))
-                                .font(FontId::monospace(13.0))
+                                .font(FontId::monospace(12.5))
                                 .strong()
                                 .color(th.checksum_col),
                         );
+                        ui.separator();
+                        let crc_resp = ui.add(
+                            egui::Label::new(
+                                RichText::new(format!("CRC32: {:08X}", self.crc32))
+                                    .font(FontId::monospace(12.5))
+                                    .color(th.checksum_col),
+                            )
+                            .sense(egui::Sense::click()),
+                        );
+                        if crc_resp.clicked() {
+                            ctx.copy_text(format!("{:08X}", self.crc32));
+                            self.log(format!("[OK] Copied CRC32 {:08X} to clipboard", self.crc32));
+                        }
+                        crc_resp.on_hover_text("Click to copy CRC32");
                         ui.separator();
                         ui.label(
                             RichText::new(format!("{}: {}", t.buffer, Self::format_size(self.buffer.len())))
@@ -1138,6 +1420,8 @@ impl eframe::App for OpenXtw5App {
                                         th.ok_col
                                     } else if line.starts_with("[ERR]") {
                                         th.err_col
+                                    } else if line.starts_with("[WARN]") {
+                                        Color32::from_rgb(220, 150, 20)
                                     } else {
                                         th.log_col
                                     };
@@ -1192,17 +1476,23 @@ impl eframe::App for OpenXtw5App {
                     }
 
                     ui.add_space(5.0);
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new(t.spi_speed).size(12.5));
-                        egui::ComboBox::from_id_salt("spi_speed")
-                            .width(136.0)
-                            .selected_text(SPEEDS[self.selected_speed].0)
-                            .show_ui(ui, |ui| {
-                                for (idx, (label, _)) in SPEEDS.iter().enumerate() {
-                                    ui.selectable_value(&mut self.selected_speed, idx, *label);
-                                }
-                            });
+                    let prev_speed = self.selected_speed;
+                    ui.add_enabled_ui(!self.busy, |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new(t.spi_speed).size(12.5));
+                            egui::ComboBox::from_id_salt("spi_speed")
+                                .width(136.0)
+                                .selected_text(SPEEDS[self.selected_speed].0)
+                                .show_ui(ui, |ui| {
+                                    for (idx, (label, _)) in SPEEDS.iter().enumerate() {
+                                        ui.selectable_value(&mut self.selected_speed, idx, *label);
+                                    }
+                                });
+                        });
                     });
+                    if self.selected_speed != prev_speed {
+                        self.apply_spi_speed_now();
+                    }
                 });
 
                 ui.add_space(8.0);
@@ -1229,11 +1519,11 @@ impl eframe::App for OpenXtw5App {
                             if ui.small_button(t.add_chip).clicked() {
                                 self.open_add_chip_modal();
                             }
-                            let has_sel = self.selected_chip.is_some();
-                            if ui.add_enabled(has_sel, egui::Button::new(t.edit_chip).small()).clicked() {
+                            let has_db_sel = self.selected_chip_idx.is_some();
+                            if ui.add_enabled(has_db_sel, egui::Button::new(t.edit_chip).small()).clicked() {
                                 self.open_edit_chip_modal();
                             }
-                            if ui.add_enabled(has_sel, egui::Button::new(t.delete_chip).small()).clicked() {
+                            if ui.add_enabled(has_db_sel, egui::Button::new(t.delete_chip).small()).clicked() {
                                 self.confirm_delete = true;
                             }
                         });
@@ -1283,12 +1573,9 @@ impl eframe::App for OpenXtw5App {
                                 .auto_shrink([false, false])
                                 .show_rows(ui, row_h, total_items, |ui, range| {
                                     for idx in range {
-                                        let chip = &self.db.chips[self.filtered_indices[idx]];
-                                        let is_sel = self
-                                            .selected_chip
-                                            .as_ref()
-                                            .map(|s| s.name == chip.name && s.manuf == chip.manuf)
-                                            .unwrap_or(false);
+                                        let db_idx = self.filtered_indices[idx];
+                                        let chip = &self.db.chips[db_idx];
+                                        let is_sel = self.selected_chip_idx == Some(db_idx);
 
                                         let label = if self.selected_vendor.is_empty() {
                                             format!("{}  {}", chip.manuf, chip.name)
@@ -1297,7 +1584,8 @@ impl eframe::App for OpenXtw5App {
                                         };
                                         ui.horizontal(|ui| {
                                             if ui.selectable_label(is_sel, label).clicked() {
-                                                self.selected_chip = Some(chip.clone());
+                                                self.selected_chip_idx = Some(db_idx);
+                                                self.generic_chip = None;
                                             }
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
@@ -1321,7 +1609,7 @@ impl eframe::App for OpenXtw5App {
                 th.card().show(ui, |ui| {
                     ui.label(RichText::new(t.chip_details).strong().size(13.5));
                     ui.add_space(4.0);
-                    if let Some(c) = &self.selected_chip {
+                    if let Some(c) = self.current_chip().cloned() {
                         egui::Grid::new("chip_details")
                             .num_columns(2)
                             .spacing([12.0, 3.0])
@@ -1361,15 +1649,15 @@ impl eframe::App for OpenXtw5App {
             )
             .show(ctx, |ui| {
                 th.card().show(ui, |ui| {
-                    ui.horizontal(|ui| {
+                    ui.horizontal_wrapped(|ui| {
                         ui.label(RichText::new(t.goto_addr).size(12.5));
                         let resp = ui.add(
                             egui::TextEdit::singleline(&mut self.goto_input)
                                 .hint_text("00000000")
-                                .font(FontId::monospace(13.0))
-                                .desired_width(92.0),
+                                .font(FontId::monospace(12.5))
+                                .desired_width(78.0),
                         );
-                        if ui.button(t.go).clicked()
+                        if ui.small_button(t.go).clicked()
                             || (resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
                         {
                             let clean = self
@@ -1379,6 +1667,44 @@ impl eframe::App for OpenXtw5App {
                                 .trim_start_matches("0X");
                             if let Ok(addr) = usize::from_str_radix(clean, 16) {
                                 self.scroll_to_row = Some(addr / 16);
+                            }
+                        }
+
+                        ui.separator();
+
+                        ui.label(RichText::new(t.find).size(12.5));
+                        let hint = if self.find_ascii { "BIOS" } else { "5A A5 F0 0F" };
+                        let f_resp = ui.add(
+                            egui::TextEdit::singleline(&mut self.find_input)
+                                .hint_text(hint)
+                                .font(FontId::monospace(12.5))
+                                .desired_width(116.0),
+                        );
+                        if f_resp.changed() {
+                            self.last_find_offset = None;
+                        }
+                        if ui.selectable_label(!self.find_ascii, "HEX").clicked() {
+                            self.find_ascii = false;
+                            self.last_find_offset = None;
+                        }
+                        if ui.selectable_label(self.find_ascii, "ASCII").clicked() {
+                            self.find_ascii = true;
+                            self.last_find_offset = None;
+                        }
+                        if ui.small_button(t.find_next).clicked()
+                            || (f_resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)))
+                        {
+                            self.do_find();
+                        }
+
+                        ui.separator();
+
+                        if ui.add_enabled(!self.busy, egui::Button::new(t.compare_file).small()).clicked() {
+                            if let Some(path) = rfd::FileDialog::new()
+                                .add_filter("ROM/Binary", &["bin", "rom", "cap"])
+                                .pick_file()
+                            {
+                                self.compare_with_file(&path);
                             }
                         }
                     });
@@ -1496,7 +1822,7 @@ impl eframe::App for OpenXtw5App {
         let mut cancel_clicked = false;
         let detected_jedec = self.last_detected_jedec;
         if let Some(ed) = self.chip_editor.as_mut() {
-            let title = if ed.editing_key.is_some() {
+            let title = if ed.editing_idx.is_some() {
                 t.edit_chip_title
             } else {
                 t.add_chip_title
@@ -1620,9 +1946,8 @@ impl eframe::App for OpenXtw5App {
             let mut do_delete = false;
             let mut do_cancel = false;
             let target_label = self
-                .selected_chip
-                .as_ref()
-                .map(|c| format!("{} {}", c.manuf, c.name))
+                .current_chip()
+                .map(|c| format!("{} {} ({})", c.manuf, c.name, c.capacity_label()))
                 .unwrap_or_default();
             egui::Window::new(t.delete_confirm_title)
                 .collapsible(false)
@@ -1652,6 +1977,44 @@ impl eframe::App for OpenXtw5App {
                 self.delete_selected_chip();
             } else if do_cancel {
                 self.confirm_delete = false;
+            }
+        }
+
+        // 7. Destructive / Mismatch Safety Confirmation Modal
+        if let Some((action, msg)) = self.pending_confirm.clone() {
+            let mut do_proceed = false;
+            let mut do_cancel = false;
+            egui::Window::new(t.confirm_title)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.set_min_width(320.0);
+                    ui.label(msg);
+                    ui.add_space(12.0);
+                    ui.horizontal(|ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui
+                                .button(RichText::new(t.proceed).color(th.err_col).strong())
+                                .clicked()
+                            {
+                                do_proceed = true;
+                            }
+                            if ui.button(t.cancel).clicked() {
+                                do_cancel = true;
+                            }
+                        });
+                    });
+                });
+            if do_proceed {
+                self.pending_confirm = None;
+                match action {
+                    PendingAction::Erase => self.start_erase(ctx.clone()),
+                    PendingAction::Write => self.start_write(ctx.clone()),
+                    PendingAction::Auto => self.start_auto(ctx.clone()),
+                }
+            } else if do_cancel {
+                self.pending_confirm = None;
             }
         }
     }

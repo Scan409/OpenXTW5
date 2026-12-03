@@ -52,11 +52,11 @@ impl ChipRecord {
         {
             return Err("Vendor and Model name must contain printable ASCII characters only".into());
         }
-        if capacity < 1024 || capacity > 512 * 1024 * 1024 {
-            return Err("Capacity out of valid range (1 KB .. 512 MB)".into());
+        if capacity < 512 || capacity > 512 * 1024 * 1024 {
+            return Err("Capacity out of valid range (512 B .. 512 MB)".into());
         }
-        if page_size == 0 || page_size > 4096 {
-            return Err("Page size out of valid range (1 .. 4096 B)".into());
+        if page_size < 16 || page_size > 4096 {
+            return Err("Page size out of valid range (16 .. 4096 B)".into());
         }
 
         let p1 = if capacity >= 32 * 1024 * 1024 { 0x04 } else { 0x00 };

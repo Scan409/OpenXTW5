@@ -15,28 +15,32 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
 - **Native Windows WinUSB (`windows-sys`)**: Talks directly to the XTW-5 USB interface (`{F1347262-9770-2022-1013-103410341034}`) on Windows 10/11 — no Zadig, `libusb`, or external runtime DLLs required.
 - **Full 25-Series SPI Flash Workflow**:
   - **Detect**: JEDEC ID auto-identification (with generic capacity inference if not in DB) and a safety warning when a JEDEC ID matches both `1.8V` and `3.3V` variants in the DB
-  - **Read**, **Blank Check**, **Chip Erase**, **Write**, **Verify**, and **Stop** (cancel mid-operation)
+  - **Read**, **Blank Check**, **Chip Erase**, **Write**, **Verify** (partial-buffer Verify reads only the needed bytes via `read_range`), and **Stop** (cancel mid-operation)
   - **Customizable Auto Flash**: Individual checkboxes for **Erase**, **Blank**, **Write**, **Verify**, and **Skip 0xFF (Fast)** (automatically restricted to runs where Erase or Blank precedes Write)
-  - **File I/O**: Opens raw binary images (`.bin`, `.rom`, `.cap`) and saves dumps as `.bin`
-- **SOP8 Clip Stability**:
-  - Selectable SPI clock: `9 MHz`, `4.5 MHz`, `2.25 MHz (SOP8)`, `1.125 MHz (SOP8)`
+  - **Destructive Operation Safety Confirmations**: Confirms before **Erase**, protects against flashing the default 4 KB `0xFF` placeholder buffer, and warns when buffer size is smaller than chip capacity
+  - **File I/O & Drag-and-Drop**: Opens or **drag-and-drops** `.bin`, `.rom`, and `.cap` images, saves dumps as `.bin`, and **automatically strips the 2,048-byte (`0x800`) ASUS/AMI UEFI Aptio Capsule header** so raw ROM starts at offset `0`
+- **SOP8 Clip Stability & Live SPI Clock**:
+  - **Live SPI Clock Sync**: Queries the programmer's persisted clock on connect (`Op 0x3A 0x0A`) and applies speed changes (`9 MHz`, `4.5 MHz`, `2.25 MHz (SOP8)`, `1.125 MHz (SOP8)`) immediately
+  - **Safe Read x2 (`Read x2 Verify (SOP8)`)**: Reads the chip twice and cross-checks byte-for-byte for 0 mismatches before committing to the buffer
   - Automatic `WinUsb_FlushPipe` and up to 2 chunk retries on transient read/write errors
-- **HxD-Style Hex Viewer**:
+- **HxD-Style Hex Viewer & Buffer Tools**:
   - Monospace `Courier New` view with 8-byte midpoint split, zebra striping, and `0xFF` / `0x00` / data byte coloring
-  - **Go To (HEX)** address jump and a right-aligned, non-clipping 32-bit additive `CheckSum`
+  - **Go To (HEX)** address jump and **Find (HEX / ASCII)** pattern search (`5A A5 F0 0F` or ASCII text) with wrap-around Find Next
+  - **Compare File**: Compares the current buffer against any `.bin`, `.rom`, or `.cap` file (auto-stripping Aptio `.cap` headers), logs the differing byte count, and jumps to the first mismatch
+  - Right-aligned, non-clipping IEEE `CRC32` (click to copy) displayed beside the 32-bit additive `CheckSum`
 - **Modern Bilingual UI**:
   - DPI-independent custom vector icon toolbar (`egui`)
   - **Dark / Light** theme toggle and live **English / 한국어** switching
 - **Integrated Chip DB Manager (`data/mdb.yg`)**:
-  - Decrypts XTW-5's `data/mdb.yg` (3DES-ECB) at startup, filters to 25-series SPI Flash (**1,418 models across 63 vendors** in the bundled DB), and sorts naturally (`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`) with vendor filter and instant model/vendor/JEDEC search
-  - **Add / Edit / Delete (`+ Add` / `Edit` / `Delete`)**: Manage 25-series SPI Flash entries directly inside OpenXTW5 and encrypt/save back to `data/mdb.yg` (preserving non-SPI25 records and creating a one-time `data/mdb.yg.bak` backup on first edit)
-  - **Use Detected ID & Auto Addressing**: Pre-fill JEDEC ID and capacity from a detected chip, select `1.8V` / `3.3V` / `5.0V` voltage and `256 B` / `512 B` page size, with automatic 4-byte addressing (`0x04`) for `>= 32 MB`
+  - Decrypts XTW-5's `data/mdb.yg` (3DES-ECB) at startup and filters to 25-series SPI Flash (**1,331 models across 63 vendors** in the bundled DB, after re-tagging 87 non-NOR SPI-NAND entries out of the SPI25 list and fixing 7 truncated `_1.8` `1.8V` entries), sorted naturally (`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`) with vendor filter and instant model/vendor/JEDEC search
+  - **Add / Edit / Delete (`+ Add` / `Edit` / `Delete`)**: Index-based edit and delete (safe for duplicate model names) saved back to `data/mdb.yg` (preserving non-SPI25 records and creating a one-time `data/mdb.yg.bak` backup on first edit)
+  - **Use Detected ID & Auto Addressing**: Pre-fill JEDEC ID and capacity from a detected chip, select `4 KB` .. `256 MB` capacities, `32 / 64 / 128 / 256 / 512 B` page sizes, and `1.8V` / `3.3V` / `5.0V` voltages, with automatic 4-byte addressing (`0x04`) for `>= 32 MB`
   - *(Direct `data/mdb.yg` editing only — no external-program DB import is included)*
   - See the bundled chip list in **[Supported Chips (`SUPPORTED_CHIPS.md`)](SUPPORTED_CHIPS.md)**
 
 ## Setup & Usage
 
-1. Download `OpenXTW5-v0.2.0-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
+1. Download `OpenXTW5-v0.3.0-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
    ```text
    OpenXTW5.exe
    data/
@@ -88,7 +92,7 @@ Packets use big-endian length and CRC-16/Modbus:
 | `0x34` | Read memory (`READ_MEM`) | Streams raw Bulk IN bytes; **max 4096 B (4 KB) per request** |
 | `0x35` | Write memory (`WRITE_MEM`) | **1024 B (1 KB) per request** + packet ACK |
 | `0x39` | Set chip params (`SET_CHIP_PARAMS`) | Type, voltage (`0`=3.3V, `1`=1.8V, `2`=5.0V), flags (`0x04` = 4-byte addr for `>= 32 MB`), page size, capacity |
-| `0x3A` | Set SPI clock (`SET_SPI_SPEED`) | `2` = 9 MHz, `3` = 4.5 MHz, `4` = 2.25 MHz, `5` = 1.125 MHz |
+| `0x3A` | Set / query SPI clock (`SET_SPI_SPEED`) | `2` = 9 MHz, `3` = 4.5 MHz, `4` = 2.25 MHz, `5` = 1.125 MHz; `0x0A` = query persisted clock |
 
 > **WARNING:** **NEVER send read (`0x34`) requests larger than 4096 bytes (4 KB).** Always cap read chunk sizes at `4096` bytes (`4 KB`).
 
