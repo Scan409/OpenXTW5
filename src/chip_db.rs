@@ -513,6 +513,25 @@ pub fn pick_best_jedec_match<'a>(
     matches.first().copied()
 }
 
+/// Return all DB indices matching `jedec`, ordered with official JEDEC primary
+/// manufacturer models first (preserving natural order within each group).
+pub fn rank_jedec_match_indices(chips: &[ChipRecord], jedec: [u8; 3]) -> Vec<usize> {
+    let primary = jedec_primary_vendors(jedec[0]);
+    let mut prim_idx = Vec::new();
+    let mut other_idx = Vec::new();
+    for (i, c) in chips.iter().enumerate() {
+        if c.jedec == Some(jedec) {
+            if primary.iter().any(|&v| c.manuf.eq_ignore_ascii_case(v)) {
+                prim_idx.push(i);
+            } else {
+                other_idx.push(i);
+            }
+        }
+    }
+    prim_idx.extend(other_idx);
+    prim_idx
+}
+
 pub fn parse_jedec_input(s: &str) -> Result<Option<[u8; 3]>, String> {
     let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
     if hex.is_empty() {
@@ -576,5 +595,8 @@ mod tests {
         assert_eq!(best.manuf, "WINBOND");
         assert_eq!(best.name, "W25Q64FV");
         assert_eq!(best.default_dump_filename(), "W25Q64FV@8MB.bin");
+
+        let ranked = rank_jedec_match_indices(&[sp, wb], [0xEF, 0x40, 0x17]);
+        assert_eq!(ranked, vec![1, 0]); // WINBOND (idx 1) ranked ahead of SPANSION (idx 0)
     }
 }

@@ -64,6 +64,10 @@ pub struct Strings {
     // Safety confirmation modal
     pub confirm_title: &'static str,
     pub proceed: &'static str,
+    // Compatible chip picker modal (AsProgrammer-style)
+    pub select_ic_title: &'static str,
+    pub select_ic_hint: &'static str,
+    pub select_btn: &'static str,
 }
 
 impl Lang {
@@ -125,6 +129,9 @@ impl Lang {
                 addr_4byte_note: "32 MB 이상은 4바이트 주소 모드(0x04)가 자동 적용됩니다.",
                 confirm_title: "작업 확인",
                 proceed: "실행",
+                select_ic_title: "호환 칩 선택",
+                select_ic_hint: "동일한 JEDEC ID를 공유하는 모델이 여러 개입니다. 칩 표기명과 전압을 확인해 선택하세요 (더블클릭 가능).",
+                select_btn: "선택",
             },
             Lang::En => Strings {
                 open: "Open",
@@ -182,6 +189,9 @@ impl Lang {
                 addr_4byte_note: "4-byte addressing (0x04) is enabled automatically for >= 32 MB.",
                 confirm_title: "Confirm Operation",
                 proceed: "Proceed",
+                select_ic_title: "Select Compatible IC",
+                select_ic_hint: "Multiple models share this JEDEC ID. Pick the exact marking & voltage (double-click to confirm).",
+                select_btn: "Select",
             },
         }
     }

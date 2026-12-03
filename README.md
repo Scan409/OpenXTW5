@@ -14,11 +14,11 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
 
 - **Native Windows WinUSB (`windows-sys`)**: Talks directly to the XTW-5 USB interface (`{F1347262-9770-2022-1013-103410341034}`) on Windows 10/11 — no Zadig, `libusb`, or external runtime DLLs required.
 - **Full 25-Series SPI Flash Workflow**:
-  - **Detect**: JEDEC ID auto-identification (with generic capacity inference if not in DB) and a safety warning when a JEDEC ID matches both `1.8V` and `3.3V` variants in the DB
+  - **Detect**: JEDEC ID auto-identification with primary-manufacturer priority, an AsProgrammer-style **Compatible IC Picker** dialog when multiple models share a JEDEC ID, `1.8V`/`3.3V` collision warnings, and generic capacity inference if not in DB
   - **Read**, **Blank Check**, **Chip Erase**, **Write**, **Verify** (partial-buffer Verify reads only the needed bytes via `read_range`), and **Stop** (cancel mid-operation)
   - **Customizable Auto Flash**: Individual checkboxes for **Erase**, **Blank**, **Write**, **Verify**, and **Skip 0xFF (Fast)** (automatically restricted to runs where Erase or Blank precedes Write)
   - **Destructive Operation Safety Confirmations**: Confirms before **Erase**, protects against flashing the default 4 KB `0xFF` placeholder buffer, and warns when buffer size is smaller than chip capacity
-  - **File I/O & Drag-and-Drop**: Opens or **drag-and-drops** `.bin`, `.rom`, and `.cap` images, saves dumps as `.bin`, and **automatically strips the 2,048-byte (`0x800`) ASUS/AMI UEFI Aptio Capsule header** so raw ROM starts at offset `0`
+  - **File I/O & Drag-and-Drop**: Opens or **drag-and-drops** `.bin`, `.rom`, and `.cap` images, saves dumps as `<Model>@<Capacity>.bin` (e.g. `W25Q64FV@8MB.bin`), and **automatically strips the 2,048-byte (`0x800`) ASUS/AMI UEFI Aptio Capsule header** so raw ROM starts at offset `0`
 - **SOP8 Clip Stability & Live SPI Clock**:
   - **Live SPI Clock Sync**: Queries the programmer's persisted clock on connect (`Op 0x3A 0x0A`) and applies speed changes (`9 MHz`, `4.5 MHz`, `2.25 MHz (SOP8)`, `1.125 MHz (SOP8)`) immediately
   - **Safe Read x2 (`Read x2 Verify (SOP8)`)**: Reads the chip twice and cross-checks byte-for-byte for 0 mismatches before committing to the buffer
@@ -40,7 +40,7 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
 
 ## Setup & Usage
 
-1. Download `OpenXTW5-v0.3.1-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
+1. Download `OpenXTW5-v0.3.2-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
    ```text
    OpenXTW5.exe
    data/

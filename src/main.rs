@@ -6,7 +6,9 @@ mod icons;
 mod protocol;
 mod usb;
 
-use chip_db::{parse_jedec_input, pick_best_jedec_match, ChipDb, ChipRecord};
+use chip_db::{
+    parse_jedec_input, pick_best_jedec_match, rank_jedec_match_indices, ChipDb, ChipRecord,
+};
 use eframe::egui::{
     self, text::LayoutJob, Color32, FontData, FontDefinitions, FontFamily, FontId, Frame, Margin,
     RichText, Rounding, Stroke, TextFormat, TextStyle, Vec2,
@@ -74,6 +76,12 @@ enum PendingAction {
     Erase,
     Write,
     Auto,
+}
+
+struct DetectPickerState {
+    jedec: [u8; 3],
+    candidates: Vec<usize>,
+    picked: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -197,6 +205,7 @@ struct OpenXtw5App {
     generic_chip: Option<ChipRecord>,
     last_detected_jedec: Option<[u8; 3]>,
     chip_editor: Option<ChipEditorState>,
+    detect_picker: Option<DetectPickerState>,
     confirm_delete: bool,
     pending_confirm: Option<(PendingAction, String)>,
     selected_speed: usize,
@@ -277,6 +286,7 @@ impl OpenXtw5App {
             generic_chip: None,
             last_detected_jedec: None,
             chip_editor: None,
+            detect_picker: None,
             confirm_delete: false,
             pending_confirm: None,
             selected_speed: 0, // 9 MHz default
@@ -1142,6 +1152,19 @@ impl OpenXtw5App {
                             self.selected_vendor.clear();
                         }
                         self.search_query.clear();
+
+                        let candidates = rank_jedec_match_indices(&self.db.chips, jedec);
+                        if candidates.len() > 1 {
+                            let picked = self
+                                .selected_chip_idx
+                                .filter(|idx| candidates.contains(idx))
+                                .unwrap_or(candidates[0]);
+                            self.detect_picker = Some(DetectPickerState {
+                                jedec,
+                                candidates,
+                                picked,
+                            });
+                        }
                     }
                     WorkerMsg::ReadDone(data) => {
                         let mut sum: u32 = 0;
@@ -2030,6 +2053,115 @@ impl eframe::App for OpenXtw5App {
             } else if do_cancel {
                 self.pending_confirm = None;
             }
+        }
+
+        // 8. AsProgrammer-Style Compatible IC Picker Modal (when Detect matches >= 2 models)
+        let mut confirmed_pick: Option<usize> = None;
+        let mut cancel_pick = false;
+        if let Some(picker) = self.detect_picker.as_mut() {
+            let j = picker.jedec;
+            let title = format!(
+                "{} — JEDEC {:02X} {:02X} {:02X} ({})",
+                t.select_ic_title,
+                j[0],
+                j[1],
+                j[2],
+                picker.candidates.len()
+            );
+            egui::Window::new(title)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.set_min_width(430.0);
+                    ui.label(RichText::new(t.select_ic_hint).size(12.0).color(th.muted));
+                    ui.add_space(6.0);
+                    Frame::none()
+                        .fill(th.sub_bg)
+                        .stroke(Stroke::new(1.0_f32, th.border))
+                        .rounding(Rounding::same(4.0))
+                        .inner_margin(Margin::same(6.0))
+                        .show(ui, |ui| {
+                            egui::ScrollArea::vertical()
+                                .max_height(260.0)
+                                .auto_shrink([false, false])
+                                .show(ui, |ui| {
+                                    for &db_idx in &picker.candidates {
+                                        let Some(c) = self.db.chips.get(db_idx) else {
+                                            continue;
+                                        };
+                                        let is_sel = picker.picked == db_idx;
+                                        let row_resp = ui.horizontal(|ui| {
+                                            let label = format!("{:<12}  {}", c.manuf, c.name);
+                                            let resp = ui.selectable_label(
+                                                is_sel,
+                                                RichText::new(label).font(FontId::monospace(13.0)),
+                                            );
+                                            ui.with_layout(
+                                                egui::Layout::right_to_left(egui::Align::Center),
+                                                |ui| {
+                                                    let v_col = if c.voltage_code() == 1 {
+                                                        Color32::from_rgb(230, 145, 20)
+                                                    } else {
+                                                        th.muted
+                                                    };
+                                                    ui.label(
+                                                        RichText::new(c.voltage_label())
+                                                            .size(12.0)
+                                                            .strong()
+                                                            .color(v_col),
+                                                    );
+                                                    ui.add_space(10.0);
+                                                    ui.label(
+                                                        RichText::new(c.capacity_label())
+                                                            .size(12.0)
+                                                            .color(th.muted),
+                                                    );
+                                                },
+                                            );
+                                            resp
+                                        });
+                                        if row_resp.inner.clicked() {
+                                            picker.picked = db_idx;
+                                        }
+                                        if row_resp.inner.double_clicked() {
+                                            picker.picked = db_idx;
+                                            confirmed_pick = Some(db_idx);
+                                        }
+                                    }
+                                });
+                        });
+                    ui.add_space(10.0);
+                    ui.horizontal(|ui| {
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button(RichText::new(t.select_btn).strong()).clicked() {
+                                confirmed_pick = Some(picker.picked);
+                            }
+                            if ui.button(t.cancel).clicked() {
+                                cancel_pick = true;
+                            }
+                        });
+                    });
+                });
+        }
+        if let Some(db_idx) = confirmed_pick {
+            self.detect_picker = None;
+            if let Some(c) = self.db.chips.get(db_idx).cloned() {
+                self.selected_chip_idx = Some(db_idx);
+                self.generic_chip = None;
+                self.selected_vendor = c.manuf.clone();
+                self.search_query.clear();
+                let _ = Xtw5Device::open().and_then(|d| d.set_chip_params(&c));
+                self.log(format!(
+                    "[OK] Selected IC: {} {} ({}, {})",
+                    c.manuf,
+                    c.name,
+                    c.capacity_label(),
+                    c.voltage_label()
+                ));
+            }
+        } else if cancel_pick {
+            self.detect_picker = None;
         }
     }
 }

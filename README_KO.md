@@ -14,11 +14,11 @@ Yaojie **XTW-5** USB SPI 플래시 프로그래머(`VID_1A86&PID_1001`, WinUSB)�
 
 - **네이티브 Windows WinUSB 통신 (`windows-sys`)**: Windows 10/11에서 XTW-5 USB 인터페이스(`{F1347262-9770-2022-1013-103410341034}`)와 직접 통신합니다. Zadig나 `libusb` 등 추가 드라이버/DLL 설치가 필요 없습니다.
 - **25 시리즈 SPI Flash 전체 기능**:
-  - **칩 감지 (Detect)**: JEDEC ID 자동 판별(DB 미등록 칩도 기본 용량 추론 지원) 및 동일 JEDEC ID에 `1.8V`와 `3.3V` 모델이 함께 등록된 경우 쓰기/지우기 전 전압 확인 안전 경고(`[WARN]`) 출력
+  - **칩 감지 (Detect)**: JEDEC 원 제조사 최우선 자동 판별, 동일 JEDEC ID 호환 모델이 2개 이상일 때 AsProgrammer 스타일 **호환 칩 선택 팝업** 표시(`1.8V`/`3.3V` 경고 및 DB 미등록 칩 기본 용량 추론 지원)
   - **읽기 (Read)**, **빈칩검사 (Blank Check)**, **지우기 (Chip Erase)**, **쓰기 (Write)**, **검증 (Verify)**(부분 버퍼 검증 시 `read_range`로 필요한 바이트만 읽어 검증), 작업 **중지 (Stop)**
   - **맞춤형 자동 굽기 (Auto)**: **지우기 / 빈칩검사 / 쓰기 / 검증 / 0xFF 생략(고속)** 개별 체크박스 지원 (`0xFF` 생략은 지우기 또는 빈칩검사가 함께 선택된 경우에만 안전하게 활성화)
   - **위험 작업 안전 확인**: **지우기** 실행 전 확인창을 띄우며, 기본 4 KB `0xFF` 빈 버퍼를 실수로 기록하는 것을 방지하고 버퍼 크기가 칩 용량보다 작을 때 경고를 표시합니다
-  - **파일 입출력 및 드래그 앤 드롭**: `.bin`, `.rom`, `.cap` 열기 및 **창 드래그 앤 드롭** 열기, `.bin` 덤프 저장을 지원하며 **ASUS/AMI UEFI Aptio Capsule(`.cap`)의 2,048바이트(`0x800`) 헤더를 자동 감지해 제거**하므로 순수 ROM이 오프셋 `0`부터 정렬됩니다
+  - **파일 입출력 및 드래그 앤 드롭**: `.bin`, `.rom`, `.cap` 열기 및 **창 드래그 앤 드롭** 열기, `<모델명>@<용량>.bin`(예: `W25Q64FV@8MB.bin`) 덤프 저장을 지원하며 **ASUS/AMI UEFI Aptio Capsule(`.cap`)의 2,048바이트(`0x800`) 헤더를 자동 감지해 제거**하므로 순수 ROM이 오프셋 `0`부터 정렬됩니다
 - **SOP8 클립 안정화 및 실시간 SPI 클럭 동기화**:
   - **실시간 SPI 클럭 동기화**: 장치 연결 시 저장된 SPI 클럭을 조회(`Op 0x3A 0x0A`)해 UI와 맞추며, 속도 변경(`9 MHz`, `4.5 MHz`, `2.25 MHz (SOP8)`, `1.125 MHz (SOP8)`) 시 즉시 장치에 적용합니다
   - **SOP8 안전 2회 읽기 검증 (`2회 읽기 검증(SOP8)`)**: 칩을 연속 2회 읽어 바이트 단위로 교차 대조해 불일치가 `0`건일 때만 버퍼에 반영합니다
@@ -40,7 +40,7 @@ Yaojie **XTW-5** USB SPI 플래시 프로그래머(`VID_1A86&PID_1001`, WinUSB)�
 
 ## 설치 및 사용 방법
 
-1. [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases)에서 `OpenXTW5-v0.3.1-win64.zip`을 내려받아 압축을 풉니다 (`OpenXTW5.exe`, `data/mdb.yg`, `SUPPORTED_CHIPS.md` 포함).
+1. [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases)에서 `OpenXTW5-v0.3.2-win64.zip`을 내려받아 압축을 풉니다 (`OpenXTW5.exe`, `data/mdb.yg`, `SUPPORTED_CHIPS.md` 포함).
    ```text
    OpenXTW5.exe
    data/
