@@ -6,7 +6,7 @@ mod icons;
 mod protocol;
 mod usb;
 
-use chip_db::{parse_jedec_input, ChipDb, ChipRecord};
+use chip_db::{parse_jedec_input, pick_best_jedec_match, ChipDb, ChipRecord};
 use eframe::egui::{
     self, text::LayoutJob, Color32, FontData, FontDefinitions, FontFamily, FontId, Frame, Margin,
     RichText, Rounding, Stroke, TextFormat, TextStyle, Vec2,
@@ -732,17 +732,27 @@ impl OpenXtw5App {
                         det.jedec[0], det.jedec[1], det.jedec[2]
                     )));
                 }
-                let chip = cur_sel
-                    .and_then(|s| {
-                        matches
-                            .iter()
-                            .find(|c| c.manuf == s.manuf && c.name == s.name && c.capacity == s.capacity)
-                            .copied()
-                    })
-                    .or_else(|| matches.first().copied())
+                let chip = pick_best_jedec_match(&matches, det.jedec, cur_sel.as_ref())
                     .cloned()
                     .unwrap_or_else(|| ChipRecord::generic_25_from_jedec(det.jedec));
                 let _ = dev.set_chip_params(&chip);
+                if matches.len() > 1 {
+                    let others: Vec<String> = matches
+                        .iter()
+                        .filter(|c| !(c.manuf == chip.manuf && c.name == chip.name))
+                        .take(5)
+                        .map(|c| format!("{} {}", c.manuf, c.name))
+                        .collect();
+                    if !others.is_empty() {
+                        let extra = matches.len().saturating_sub(1 + others.len());
+                        let suffix = if extra > 0 { format!(" (+{} more)", extra) } else { String::new() };
+                        let _ = tx.send(WorkerMsg::Log(format!(
+                            "[INFO] Compatible models: {}{}",
+                            others.join(", "),
+                            suffix
+                        )));
+                    }
+                }
                 let msg = format!(
                     "Detected: {} {} [JEDEC {:02X} {:02X} {:02X}] {} ({})",
                     chip.manuf,
@@ -1221,8 +1231,12 @@ impl eframe::App for OpenXtw5App {
                         }
                     }
                     if icon_button(ui, IconKind::Save, t.save, !self.busy, th.dark, None).clicked() {
+                        let default_name = self
+                            .current_chip()
+                            .map(|c| c.default_dump_filename())
+                            .unwrap_or_else(|| "dump.bin".to_string());
                         if let Some(path) = rfd::FileDialog::new()
-                            .set_file_name("dump.bin")
+                            .set_file_name(&default_name)
                             .add_filter("Binary", &["bin"])
                             .save_file()
                         {

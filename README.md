@@ -40,7 +40,7 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
 
 ## Setup & Usage
 
-1. Download `OpenXTW5-v0.3.0-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
+1. Download `OpenXTW5-v0.3.1-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
    ```text
    OpenXTW5.exe
    data/

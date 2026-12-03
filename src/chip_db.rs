@@ -178,6 +178,20 @@ impl ChipRecord {
         }
     }
 
+    /// Default dump filename such as `W25Q64FV@8MB.bin`.
+    pub fn default_dump_filename(&self) -> String {
+        let safe_name: String = self
+            .name
+            .chars()
+            .map(|ch| match ch {
+                '\\' | '/' | ':' | '*' | '?' | '"' | '<' | '>' | '|' => '_',
+                _ => ch,
+            })
+            .collect();
+        let cap = self.capacity_label().replace(' ', "");
+        format!("{}@{}.bin", safe_name, cap)
+    }
+
     pub fn generic_25_from_jedec(jedec: [u8; 3]) -> Self {
         let cap: u32 = match jedec[2] {
             0x10..=0x19 => 1u32 << jedec[2], // 64 KB .. 32 MB
@@ -440,6 +454,65 @@ fn parse_ascii(bytes: &[u8]) -> String {
     String::from_utf8_lossy(&bytes[..end]).trim().to_string()
 }
 
+/// Official JEDEC manufacturer ID (byte 0) -> original manufacturer names to prioritize
+/// over OEM-rebadged parts (e.g. Winbond 0xEF vs Spansion S25FLxxxK rebadge).
+pub fn jedec_primary_vendors(manuf_id: u8) -> &'static [&'static str] {
+    match manuf_id {
+        0xEF => &["WINBOND"],
+        0xC2 => &["MXIC", "MACRONIX"],
+        0xC8 => &["GIGADEVICE"],
+        0x01 => &["SPANSION", "CYPRESS", "INFINEON"],
+        0x1C => &["EON"],
+        0xBF => &["SST", "MICROCHIP"],
+        0x85 => &["PUYA"],
+        0x68 => &["BOYA"],
+        0xA1 => &["FUDAN"],
+        0x1F => &["ADESTO", "ATMEL"],
+        0x9D => &["ISSI", "PMC"],
+        0x20 => &["XMC", "MICRON", "NUMONYX", "ST"],
+        0x0B => &["XTX"],
+        0x5E => &["ZBIT"],
+        0x37 => &["AMIC"],
+        0x7F => &["PMC"],
+        0x8C => &["ESMT"],
+        0xE0 => &["PARAGON"],
+        _ => &[],
+    }
+}
+
+/// Choose the best matching chip for a detected JEDEC ID:
+/// 1) Currently selected chip if its JEDEC matches AND (it is a primary vendor OR no primary vendor exists in matches)
+/// 2) First match belonging to the official JEDEC primary manufacturer
+/// 3) First match overall
+pub fn pick_best_jedec_match<'a>(
+    matches: &[&'a ChipRecord],
+    jedec: [u8; 3],
+    current: Option<&ChipRecord>,
+) -> Option<&'a ChipRecord> {
+    if matches.is_empty() {
+        return None;
+    }
+    let primary = jedec_primary_vendors(jedec[0]);
+    let is_primary = |c: &ChipRecord| primary.iter().any(|&v| c.manuf.eq_ignore_ascii_case(v));
+    let any_primary = matches.iter().any(|c| is_primary(c));
+
+    if let Some(cur) = current {
+        if let Some(&found) = matches.iter().find(|c| {
+            c.manuf == cur.manuf && c.name == cur.name && c.capacity == cur.capacity
+        }) {
+            if !any_primary || is_primary(found) {
+                return Some(found);
+            }
+        }
+    }
+    if any_primary {
+        if let Some(&best) = matches.iter().find(|c| is_primary(c)) {
+            return Some(best);
+        }
+    }
+    matches.first().copied()
+}
+
 pub fn parse_jedec_input(s: &str) -> Result<Option<[u8; 3]>, String> {
     let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
     if hex.is_empty() {
@@ -493,5 +566,15 @@ mod tests {
         let c64 = ChipRecord::generic_25_from_jedec([0xEF, 0x40, 0x20]);
         assert_eq!(c64.capacity, 64 * 1024 * 1024);
         assert_eq!(c64.p1, 0x04);
+    }
+
+    #[test]
+    fn jedec_primary_vendor_priority_and_dump_filename() {
+        let sp = ChipRecord::new_spi25("SPANSION", "S25FL064K", 8 * 1024 * 1024, 256, 3300, Some([0xEF, 0x40, 0x17])).unwrap();
+        let wb = ChipRecord::new_spi25("WINBOND", "W25Q64FV", 8 * 1024 * 1024, 256, 3300, Some([0xEF, 0x40, 0x17])).unwrap();
+        let best = pick_best_jedec_match(&[&sp, &wb], [0xEF, 0x40, 0x17], None).unwrap();
+        assert_eq!(best.manuf, "WINBOND");
+        assert_eq!(best.name, "W25Q64FV");
+        assert_eq!(best.default_dump_filename(), "W25Q64FV@8MB.bin");
     }
 }
