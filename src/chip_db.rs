@@ -11,8 +11,9 @@ const TDES_KEY: [u8; 24] = [
     0xBB, 0x51, 0x0F, 0x6A, 0x52, 0x4C, 0x69, 0xA7,
 ];
 const HEADER_MAGIC: u32 = 0x55AA_AA55;
-const HEADER_SIZE: usize = 128;
-const RECORD_SIZE: usize = 96;
+const HEADER_SIZE: usize = 96; // 0x60 (verified from XTW-5.exe 0x43EE02)
+const RECORD_SIZE: usize = 96; // 0x60 (verified from XTW-5.exe 0x43F276)
+const FOOTER_SIZE: usize = 128; // 0x80 trailing block preserved for XTW-5.exe compatibility
 
 #[derive(Clone, Debug)]
 pub struct ChipRecord {
@@ -61,10 +62,10 @@ impl ChipRecord {
 
         let p1 = if capacity >= 32 * 1024 * 1024 { 0x04 } else { 0x00 };
         let mut raw = [0u8; RECORD_SIZE];
-        raw[4..8].copy_from_slice(&4096u32.to_le_bytes()); // standard 4KB erase sector
-        raw[27] = 0xFF;
-        raw[28..32].copy_from_slice(&100_000u32.to_le_bytes()); // standard SPI Flash timeout
-        raw[32..64].fill(0xFF);
+        raw[36..40].copy_from_slice(&4096u32.to_le_bytes()); // standard 4KB erase sector
+        raw[59] = 0xFF;
+        raw[60..64].copy_from_slice(&100_000u32.to_le_bytes()); // standard SPI Flash timeout
+        raw[64..96].fill(0xFF);
 
         let mut rec = Self {
             manuf,
@@ -109,30 +110,30 @@ impl ChipRecord {
     }
 
     fn sync_raw(&mut self) {
-        self.raw[0..4].copy_from_slice(&self.capacity.to_le_bytes());
-        self.raw[16..20].fill(0);
-        if let Some([m, t, c]) = self.jedec {
-            // mdb.yg stores 3-byte JEDEC reversed as [cap, type, manuf, 0]
-            self.raw[16] = c;
-            self.raw[17] = t;
-            self.raw[18] = m;
-            self.raw[19] = 0;
-        }
-        self.raw[20..22].copy_from_slice(&self.voltage_mv.to_le_bytes());
-        self.raw[22..24].copy_from_slice(&self.page_size.to_le_bytes());
-        self.raw[24] = self.chip_type;
-        self.raw[25] = self.p1;
-        self.raw[26] = self.p2;
-
-        self.raw[64..80].fill(0);
+        self.raw[0..16].fill(0);
         let nb = self.name.as_bytes();
         let nlen = nb.len().min(15);
-        self.raw[64..64 + nlen].copy_from_slice(&nb[..nlen]);
+        self.raw[0..nlen].copy_from_slice(&nb[..nlen]);
 
-        self.raw[80..96].fill(0);
+        self.raw[16..32].fill(0);
         let mb = self.manuf.as_bytes();
         let mlen = mb.len().min(15);
-        self.raw[80..80 + mlen].copy_from_slice(&mb[..mlen]);
+        self.raw[16..16 + mlen].copy_from_slice(&mb[..mlen]);
+
+        self.raw[32..36].copy_from_slice(&self.capacity.to_le_bytes());
+        self.raw[48..52].fill(0);
+        if let Some([m, t, c]) = self.jedec {
+            // mdb.yg stores 3-byte JEDEC reversed as [cap, type, manuf, 0]
+            self.raw[48] = c;
+            self.raw[49] = t;
+            self.raw[50] = m;
+            self.raw[51] = 0;
+        }
+        self.raw[52..54].copy_from_slice(&self.voltage_mv.to_le_bytes());
+        self.raw[54..56].copy_from_slice(&self.page_size.to_le_bytes());
+        self.raw[56] = self.chip_type;
+        self.raw[57] = self.p1;
+        self.raw[58] = self.p2;
     }
 
     pub fn to_raw(&self) -> [u8; RECORD_SIZE] {
@@ -217,17 +218,19 @@ pub struct ChipDb {
     /// Preserved non-SPI25 raw records (24/93/AT45) so saving never drops them.
     other_records: Vec<[u8; RECORD_SIZE]>,
     header_raw: [u8; HEADER_SIZE],
+    footer_raw: [u8; FOOTER_SIZE],
 }
 
 impl ChipDb {
     pub fn empty() -> Self {
         let mut header_raw = [0u8; HEADER_SIZE];
         header_raw[0..4].copy_from_slice(&HEADER_MAGIC.to_le_bytes());
-        header_raw[8..12].copy_from_slice(&(HEADER_SIZE as u32).to_le_bytes());
+        header_raw[8..12].copy_from_slice(&(FOOTER_SIZE as u32).to_le_bytes());
         Self {
             chips: Vec::new(),
             other_records: Vec::new(),
             header_raw,
+            footer_raw: [0xFFu8; FOOTER_SIZE],
         }
     }
 
@@ -287,21 +290,31 @@ impl ChipDb {
         let mut header_raw = [0u8; HEADER_SIZE];
         header_raw.copy_from_slice(&dec[..HEADER_SIZE]);
 
+        let declared_count = u32::from_le_bytes([dec[4], dec[5], dec[6], dec[7]]) as usize;
+        let max_records = (dec.len() - HEADER_SIZE) / RECORD_SIZE;
+        let count = declared_count.min(max_records);
+
+        let mut footer_raw = [0xFFu8; FOOTER_SIZE];
+        let footer_off = HEADER_SIZE + count * RECORD_SIZE;
+        if dec.len() >= footer_off + FOOTER_SIZE {
+            footer_raw.copy_from_slice(&dec[footer_off..footer_off + FOOTER_SIZE]);
+        }
+
         let mut chips = Vec::new();
         let mut other_records = Vec::new();
 
-        for chunk in dec[HEADER_SIZE..].chunks_exact(RECORD_SIZE) {
+        for chunk in dec[HEADER_SIZE..footer_off].chunks_exact(RECORD_SIZE) {
             let mut rec_raw = [0u8; RECORD_SIZE];
             rec_raw.copy_from_slice(chunk);
 
-            let chip_type = chunk[24];
+            let chip_type = chunk[56];
             if chip_type != 1 {
                 other_records.push(rec_raw);
                 continue;
             }
 
-            let name = parse_ascii(&chunk[64..80]);
-            let manuf = parse_ascii(&chunk[80..96]).to_uppercase();
+            let name = parse_ascii(&chunk[0..16]);
+            let manuf = parse_ascii(&chunk[16..32]).to_uppercase();
             if name.is_empty()
                 || manuf.is_empty()
                 || !name.bytes().all(|b| (0x20..=0x7E).contains(&b))
@@ -309,17 +322,17 @@ impl ChipDb {
             {
                 continue;
             }
-            let capacity = u32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
-            let voltage_mv = u16::from_le_bytes([chunk[20], chunk[21]]);
-            let mut page_size = u16::from_le_bytes([chunk[22], chunk[23]]);
+            let capacity = u32::from_le_bytes([chunk[32], chunk[33], chunk[34], chunk[35]]);
+            let voltage_mv = u16::from_le_bytes([chunk[52], chunk[53]]);
+            let mut page_size = u16::from_le_bytes([chunk[54], chunk[55]]);
             if page_size == 0 {
                 page_size = 256;
             }
-            let p1 = chunk[25];
-            let p2 = chunk[26];
+            let p1 = chunk[57];
+            let p2 = chunk[58];
             // mdb.yg stores JEDEC as [cap, type, manuf, 0]
-            let jedec = if chunk[18] != 0 || chunk[17] != 0 || chunk[16] != 0 {
-                Some([chunk[18], chunk[17], chunk[16]])
+            let jedec = if chunk[50] != 0 || chunk[49] != 0 || chunk[48] != 0 {
+                Some([chunk[50], chunk[49], chunk[48]])
             } else {
                 None
             };
@@ -341,6 +354,7 @@ impl ChipDb {
             chips,
             other_records,
             header_raw,
+            footer_raw,
         };
         db.sort_chips();
         Ok(db)
@@ -378,15 +392,14 @@ impl ChipDb {
         }
 
         let total = self.chips.len() + self.other_records.len();
-        let data_size = (total * RECORD_SIZE) as u32;
-        let max_idx = total.saturating_sub(1) as u32;
+        let body_size = (HEADER_SIZE + total * RECORD_SIZE) as u32;
 
-        let mut plain = Vec::with_capacity(HEADER_SIZE + total * RECORD_SIZE);
+        let mut plain = Vec::with_capacity(HEADER_SIZE + total * RECORD_SIZE + FOOTER_SIZE);
         let mut hdr = self.header_raw;
         hdr[0..4].copy_from_slice(&HEADER_MAGIC.to_le_bytes());
-        hdr[4..8].copy_from_slice(&max_idx.to_le_bytes());
-        hdr[8..12].copy_from_slice(&(HEADER_SIZE as u32).to_le_bytes());
-        hdr[12..16].copy_from_slice(&data_size.to_le_bytes());
+        hdr[4..8].copy_from_slice(&(total as u32).to_le_bytes());
+        hdr[8..12].copy_from_slice(&(FOOTER_SIZE as u32).to_le_bytes());
+        hdr[12..16].copy_from_slice(&body_size.to_le_bytes());
         plain.extend_from_slice(&hdr);
 
         for c in &self.chips {
@@ -395,6 +408,7 @@ impl ChipDb {
         for r in &self.other_records {
             plain.extend_from_slice(r);
         }
+        plain.extend_from_slice(&self.footer_raw);
 
         let cipher = TdesEde3::new_from_slice(&TDES_KEY).map_err(|e| e.to_string())?;
         for block in plain.chunks_exact_mut(8) {
@@ -555,7 +569,7 @@ mod tests {
         let mut db = ChipDb::empty();
         // Preserve a dummy 24-series EEPROM record
         let mut eep = [0u8; RECORD_SIZE];
-        eep[24] = 2;
+        eep[56] = 2;
         db.other_records.push(eep);
 
         let c1 = ChipRecord::new_spi25("winbond", "W25Q256JV", 32 * 1024 * 1024, 256, 3300, Some([0xEF, 0x40, 0x19])).unwrap();
@@ -567,6 +581,7 @@ mod tests {
 
         let tmp = std::env::temp_dir().join("openxtw5_test_mdb.yg");
         db.save(&tmp).unwrap();
+        assert_eq!(std::fs::metadata(&tmp).unwrap().len() as usize, HEADER_SIZE + 3 * RECORD_SIZE + FOOTER_SIZE);
 
         let loaded = ChipDb::load(&tmp).unwrap();
         let _ = std::fs::remove_file(&tmp);

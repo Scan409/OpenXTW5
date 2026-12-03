@@ -32,7 +32,7 @@ Yaojie **XTW-5** USB SPI 플래시 프로그래머(`VID_1A86&PID_1001`, WinUSB)�
   - DPI 독립적인 커스텀 벡터 아이콘 툴바 (`egui`)
   - **다크 / 라이트** 테마 전환 및 실시간 **한국어 / English** 언어 전환
 - **내장 칩 DB 관리 (`data/mdb.yg`)**:
-  - 시작 시 `data/mdb.yg`(3DES-ECB)를 복호화해 25 시리즈 SPI Flash(**기본 DB 기준 63개 제조사, 1,331종** — 비-NOR SPI-NAND 87종을 SPI25 목록에서 재분류하고 잘렸던 `_1.8` `1.8V` 항목 7종 수정 반영)를 불러오며, 제조사 필터·실시간 검색(모델명·제조사·JEDEC ID) 및 자연 정렬(`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`)을 지원합니다
+  - 시작 시 `data/mdb.yg`(3DES-ECB)를 복호화해 25 시리즈 SPI Flash(**기본 DB 기준 46개 제조사, 920종** — ST / Numonyx / Spansion / Intel `0xC7` 전용 칩 플래그 수정 반영)를 불러오며, 제조사 필터·실시간 검색(모델명·제조사·JEDEC ID) 및 자연 정렬(`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`)을 지원합니다
   - **추가 / 편집 / 삭제 (`+ 추가` / `편집` / `삭제`)**: 동일 모델명이 있어도 안전한 인덱스 기반 편집·삭제를 지원하며 `data/mdb.yg`에 암호화 저장합니다(비-SPI25 레코드는 보존되며, 최초 수정 시 `data/mdb.yg.bak` 백업을 1회 자동 생성)
   - **감지된 ID 채우기 및 자동 주소 설정**: 감지된 칩의 JEDEC ID와 용량을 바로 채워 넣을 수 있으며, `4 KB` .. `256 MB` 용량, `32 / 64 / 128 / 256 / 512 B` 페이지 크기, `1.8V` / `3.3V` / `5.0V` 전압 선택과 `32 MB` 이상 4바이트 주소 모드(`0x04`) 자동 적용을 지원합니다
   - *(외부 프로그램 DB 가져오기 기능은 포함되지 않으며 `data/mdb.yg` 직접 관리만 지원합니다)*
@@ -40,7 +40,7 @@ Yaojie **XTW-5** USB SPI 플래시 프로그래머(`VID_1A86&PID_1001`, WinUSB)�
 
 ## 설치 및 사용 방법
 
-1. [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases)에서 `OpenXTW5-v0.3.3-win64.zip`을 내려받아 압축을 풉니다 (`OpenXTW5.exe`, `data/mdb.yg`, `SUPPORTED_CHIPS.md` 포함).
+1. [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases)에서 `OpenXTW5-v0.3.4-win64.zip`을 내려받아 압축을 풉니다 (`OpenXTW5.exe`, `data/mdb.yg`, `SUPPORTED_CHIPS.md` 포함).
    ```text
    OpenXTW5.exe
    data/

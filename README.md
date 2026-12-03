@@ -32,7 +32,7 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
   - DPI-independent custom vector icon toolbar (`egui`)
   - **Dark / Light** theme toggle and live **English / 한국어** switching
 - **Integrated Chip DB Manager (`data/mdb.yg`)**:
-  - Decrypts XTW-5's `data/mdb.yg` (3DES-ECB) at startup and filters to 25-series SPI Flash (**1,331 models across 63 vendors** in the bundled DB, after re-tagging 87 non-NOR SPI-NAND entries out of the SPI25 list and fixing 7 truncated `_1.8` `1.8V` entries), sorted naturally (`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`) with vendor filter and instant model/vendor/JEDEC search
+  - Decrypts XTW-5's `data/mdb.yg` (3DES-ECB) at startup and filters to 25-series SPI Flash (**920 models across 46 vendors** in the bundled DB, with `0xC7` Bulk Erase flags fixed for ST / Numonyx / Spansion / Intel parts), sorted naturally (`W25Q16` < `W25Q32` < `W25Q64` < `W25Q128` < `W25Q256`) with vendor filter and instant model/vendor/JEDEC search
   - **Add / Edit / Delete (`+ Add` / `Edit` / `Delete`)**: Index-based edit and delete (safe for duplicate model names) saved back to `data/mdb.yg` (preserving non-SPI25 records and creating a one-time `data/mdb.yg.bak` backup on first edit)
   - **Use Detected ID & Auto Addressing**: Pre-fill JEDEC ID and capacity from a detected chip, select `4 KB` .. `256 MB` capacities, `32 / 64 / 128 / 256 / 512 B` page sizes, and `1.8V` / `3.3V` / `5.0V` voltages, with automatic 4-byte addressing (`0x04`) for `>= 32 MB`
   - *(Direct `data/mdb.yg` editing only — no external-program DB import is included)*
@@ -40,7 +40,7 @@ A fast, standalone, open-source Rust GUI programmer for the Yaojie **XTW-5** USB
 
 ## Setup & Usage
 
-1. Download `OpenXTW5-v0.3.3-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
+1. Download `OpenXTW5-v0.3.4-win64.zip` from [GitHub Releases](https://github.com/Scan409/OpenXTW5/releases) and extract it (includes `OpenXTW5.exe`, `data/mdb.yg`, and `SUPPORTED_CHIPS.md`).
    ```text
    OpenXTW5.exe
    data/
