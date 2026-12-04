@@ -1436,9 +1436,9 @@ impl eframe::App for OpenXtw5App {
 
         // 2. Bottom Status Bar + Console Log (CheckSum right-aligned FIRST -> never clips!)
         egui::TopBottomPanel::bottom("bottom_panel")
-            .resizable(true)
-            .default_height(140.0)
-            .min_height(95.0)
+            .exact_height(145.0)
+            .resizable(false)
+            .show_separator_line(false)
             .frame(
                 Frame::none()
                     .fill(th.bg)
@@ -1527,10 +1527,9 @@ impl eframe::App for OpenXtw5App {
 
         // 3. Left Sidebar: Device Card + Sorted Chip Selector + Chip Details
         egui::SidePanel::left("left_panel")
-            .default_width(288.0)
-            .min_width(250.0)
-            .max_width(380.0)
-            .resizable(true)
+            .exact_width(300.0)
+            .resizable(false)
+            .show_separator_line(false)
             .frame(Frame::none().fill(th.bg).inner_margin(Margin::same(10.0)))
             .show(ctx, |ui| {
                 // Card 1: Device Status
@@ -1684,6 +1683,7 @@ impl eframe::App for OpenXtw5App {
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
                                                 |ui| {
+                                                    ui.add_space(4.0);
                                                     ui.label(
                                                         RichText::new(chip.capacity_label())
                                                             .size(11.0)
@@ -2130,7 +2130,7 @@ impl eframe::App for OpenXtw5App {
                 .resizable(false)
                 .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
                 .show(ctx, |ui| {
-                    ui.set_min_width(430.0);
+                    ui.set_min_width(450.0);
                     ui.label(RichText::new(t.select_ic_hint).size(12.0).color(th.muted));
                     ui.add_space(6.0);
                     Frame::none()
@@ -2157,6 +2157,7 @@ impl eframe::App for OpenXtw5App {
                                             ui.with_layout(
                                                 egui::Layout::right_to_left(egui::Align::Center),
                                                 |ui| {
+                                                    ui.add_space(4.0);
                                                     let v_col = if c.voltage_code() == 1 {
                                                         Color32::from_rgb(230, 145, 20)
                                                     } else {
@@ -2339,6 +2340,7 @@ fn apply_visuals(ctx: &egui::Context, dark: bool) {
     } else {
         Color32::from_rgb(243, 245, 249)
     };
+    visuals.window_fill = visuals.panel_fill;
     ctx.set_visuals(visuals);
 }
 
@@ -2368,6 +2370,7 @@ fn setup_fonts(ctx: &egui::Context) {
     ctx.set_fonts(fonts);
     ctx.style_mut(|s| {
         s.spacing.button_padding = Vec2::new(8.0, 4.0);
+        s.spacing.scroll = egui::style::ScrollStyle::solid();
         s.text_styles.insert(TextStyle::Body, FontId::proportional(13.0));
         s.text_styles.insert(TextStyle::Button, FontId::proportional(13.0));
     });
