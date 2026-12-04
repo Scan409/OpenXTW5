@@ -101,9 +101,9 @@ impl ChipRecord {
         self.voltage_mv = validated.voltage_mv;
         self.jedec = validated.jedec;
         if capacity >= 32 * 1024 * 1024 {
-            self.p1 = 0x04;
-        } else if self.p1 == 0x04 {
-            self.p1 = 0x00;
+            self.p1 |= 0x04;
+        } else {
+            self.p1 &= !0x04;
         }
         self.sync_raw();
         Ok(())
@@ -613,5 +613,53 @@ mod tests {
 
         let ranked = rank_jedec_match_indices(&[sp, wb], [0xEF, 0x40, 0x17]);
         assert_eq!(ranked, vec![1, 0]); // WINBOND (idx 1) ranked ahead of SPANSION (idx 0)
+    }
+
+    #[test]
+    fn update_spi25_preserves_other_p1_flags() {
+        let mut rec = ChipRecord::new_spi25(
+            "SPANSION",
+            "S25FL256S",
+            32 * 1024 * 1024,
+            256,
+            3300,
+            Some([0x01, 0x02, 0x19]),
+        )
+        .unwrap();
+        rec.p1 |= 0x20; // 0x24 = 4-byte addr + 0xC7 bulk erase
+        rec.update_spi25(
+            "SPANSION",
+            "S25FL256S",
+            32 * 1024 * 1024,
+            256,
+            3300,
+            Some([0x01, 0x02, 0x19]),
+        )
+        .unwrap();
+        assert_eq!(rec.p1, 0x24);
+        assert_eq!(rec.to_raw()[57], 0x24);
+
+        rec.update_spi25(
+            "SPANSION",
+            "S25FL128S",
+            16 * 1024 * 1024,
+            256,
+            3300,
+            Some([0x01, 0x20, 0x18]),
+        )
+        .unwrap();
+        assert_eq!(rec.p1, 0x20);
+        assert_eq!(rec.to_raw()[57], 0x20);
+
+        rec.update_spi25(
+            "SPANSION",
+            "S25FL512S",
+            64 * 1024 * 1024,
+            256,
+            3300,
+            Some([0x01, 0x02, 0x20]),
+        )
+        .unwrap();
+        assert_eq!(rec.p1, 0x24);
     }
 }

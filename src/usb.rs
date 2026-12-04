@@ -641,9 +641,22 @@ mod hw_tests {
         let pass2 = dev.read_range(&chip, pat.len(), &cancel, |_, _| {}).expect("read pass2 failed");
         assert_eq!(pass1, pat, "Verify mismatch vs written pattern!");
         assert_eq!(pass1, pass2, "Safe Read x2 mismatch!");
+
+        // 5. Plain Write (skip_ff=false) into the still-0xFF 4096..8192 region + Verify
+        for i in 4096..8192 {
+            pat[i] = ((i * 19 + 7) & 0xFF) as u8;
+        }
+        let (w2, s2) = dev
+            .write_chip(&chip, &pat, false, &cancel, |_, _| {})
+            .expect("plain write_chip (skip_ff=false) failed");
+        assert_eq!(w2, 16384);
+        assert_eq!(s2, 0);
+        let verify_plain = dev.read_range(&chip, pat.len(), &cancel, |_, _| {}).expect("read plain verify failed");
+        assert_eq!(verify_plain, pat, "Plain Write (skip_ff=false) verify mismatch!");
+
         println!(
-            "E2E PASSED: 16KB write (12KB written + 4KB 0xFF skipped), verify & Safe Read x2 0 mismatches (CRC32 {:08X})",
-            crc32_ieee(&pass1)
+            "E2E PASSED: Erase, Blank, Auto(skip_ff=true: 12KB+4KB skipped), Safe Read x2, Plain Write(skip_ff=false: 16KB), Verify 0 mismatches (CRC32 {:08X})",
+            crc32_ieee(&verify_plain)
         );
 
         let _ = dev.set_spi_speed(orig_spd);

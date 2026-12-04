@@ -328,6 +328,8 @@ impl OpenXtw5App {
     }
 
     fn open_add_chip_modal(&mut self) {
+        self.detect_picker = None;
+        self.confirm_delete = false;
         let default_manuf = self.selected_vendor.clone();
         let default_jedec = self
             .last_detected_jedec
@@ -353,6 +355,8 @@ impl OpenXtw5App {
         let Some(idx) = self.selected_chip_idx else {
             return;
         };
+        self.detect_picker = None;
+        self.confirm_delete = false;
         let Some(c) = self.db.chips.get(idx).cloned() else {
             return;
         };
@@ -392,7 +396,9 @@ impl OpenXtw5App {
         let new_name = ed.name.trim().to_string();
         let editing_idx = ed.editing_idx;
 
+        let prev_chips: Vec<ChipRecord>;
         let updated_chip = if let Some(idx) = editing_idx {
+            let snapshot = self.db.chips.clone();
             if let Some(existing) = self.db.chips.get_mut(idx) {
                 if let Err(e) = existing.update_spi25(
                     &new_manuf,
@@ -405,6 +411,7 @@ impl OpenXtw5App {
                     ed.error = Some(e);
                     return;
                 }
+                prev_chips = snapshot;
                 existing.clone()
             } else {
                 return;
@@ -430,6 +437,7 @@ impl OpenXtw5App {
                 jedec,
             ) {
                 Ok(rec) => {
+                    prev_chips = self.db.chips.clone();
                     self.db.chips.push(rec.clone());
                     rec
                 }
@@ -441,6 +449,7 @@ impl OpenXtw5App {
         };
 
         if let Err(e) = self.db.save(&self.db_path) {
+            self.db.chips = prev_chips;
             if let Some(ed) = self.chip_editor.as_mut() {
                 ed.error = Some(e);
             }
@@ -448,6 +457,7 @@ impl OpenXtw5App {
         }
 
         self.chip_editor = None;
+        self.detect_picker = None;
         self.generic_chip = None;
         self.selected_vendor = updated_chip.manuf.clone();
         self.search_query.clear();
@@ -475,12 +485,15 @@ impl OpenXtw5App {
         if idx >= self.db.chips.len() {
             return;
         }
+        let prev_chips = self.db.chips.clone();
         let removed = self.db.chips.remove(idx);
         if let Err(e) = self.db.save(&self.db_path) {
-            self.db.chips.insert(idx, removed);
+            self.db.chips = prev_chips;
             self.log(format!("[ERR] DB save failed: {}", e));
             return;
         }
+        self.detect_picker = None;
+        self.chip_editor = None;
         self.selected_chip_idx = if self.db.chips.is_empty() {
             None
         } else {
@@ -1107,6 +1120,13 @@ impl OpenXtw5App {
                         let _ = tx.send(WorkerMsg::Progress(base + p * step_weight, format!("Verify: {}", s)));
                         ctx.request_repaint();
                     })?;
+                    if expected.len() > actual.len() {
+                        return Err(format!(
+                            "Verify FAILED: buffer ({} B) > read ({} B)",
+                            expected.len(),
+                            actual.len()
+                        ));
+                    }
                     for i in 0..expected.len() {
                         if actual[i] != expected[i] {
                             return Err(format!(
