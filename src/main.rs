@@ -15,7 +15,10 @@ use eframe::egui::{
 };
 use i18n::Lang;
 use icons::{icon_button, IconKind};
-use protocol::{crc32_ieee, find_pattern, parse_hex_bytes, strip_aptio_capsule};
+use protocol::{
+    crc32_ieee, extract_json_string, find_pattern, is_newer_version, parse_hex_bytes,
+    strip_aptio_capsule,
+};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -188,6 +191,14 @@ enum WorkerMsg {
     Done(Result<String, String>),
 }
 
+enum UpdateState {
+    Idle,
+    Checking,
+    UpToDate,
+    Available(String),
+    Error(String),
+}
+
 struct OpenXtw5App {
     lang: Lang,
     dark_mode: bool,
@@ -206,6 +217,10 @@ struct OpenXtw5App {
     last_detected_jedec: Option<[u8; 3]>,
     chip_editor: Option<ChipEditorState>,
     detect_picker: Option<DetectPickerState>,
+    show_info: bool,
+    logo_tex: Option<egui::TextureHandle>,
+    update_state: UpdateState,
+    update_rx: Option<mpsc::Receiver<Result<String, String>>>,
     confirm_delete: bool,
     pending_confirm: Option<(PendingAction, String)>,
     selected_speed: usize,
@@ -287,6 +302,10 @@ impl OpenXtw5App {
             last_detected_jedec: None,
             chip_editor: None,
             detect_picker: None,
+            show_info: false,
+            logo_tex: None,
+            update_state: UpdateState::Idle,
+            update_rx: None,
             confirm_delete: false,
             pending_confirm: None,
             selected_speed: 0, // 9 MHz default
@@ -1227,6 +1246,21 @@ impl OpenXtw5App {
             self.busy = false;
             self.rx = None;
         }
+        if let Some(urx) = &self.update_rx {
+            if let Ok(res) = urx.try_recv() {
+                self.update_rx = None;
+                self.update_state = match res {
+                    Ok(tag) => {
+                        if is_newer_version(env!("CARGO_PKG_VERSION"), &tag) {
+                            UpdateState::Available(tag)
+                        } else {
+                            UpdateState::UpToDate
+                        }
+                    }
+                    Err(e) => UpdateState::Error(e),
+                };
+            }
+        }
     }
 }
 
@@ -1353,7 +1387,7 @@ impl eframe::App for OpenXtw5App {
                         self.cancel_flag.store(true, Ordering::Relaxed);
                     }
 
-                    // Right side: Dark/Light toggle + Language toggle
+                    // Right side: Dark/Light toggle + Language toggle + Info button
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.selectable_label(self.lang == Lang::En, "English").clicked() {
                             self.lang = Lang::En;
@@ -1367,6 +1401,9 @@ impl eframe::App for OpenXtw5App {
                         if ui.button(mode_lbl).clicked() {
                             self.dark_mode = !self.dark_mode;
                             apply_visuals(ctx, self.dark_mode);
+                        }
+                        if ui.button(t.info_btn).clicked() {
+                            self.show_info = true;
                         }
                     });
                 });
@@ -2183,6 +2220,111 @@ impl eframe::App for OpenXtw5App {
         } else if cancel_pick {
             self.detect_picker = None;
         }
+
+        // 9. Info Modal
+        if self.show_info {
+            let tex = self.logo_tex.get_or_insert_with(|| {
+                let img = egui::ColorImage::from_rgba_unmultiplied(
+                    [128, 128],
+                    include_bytes!("../assets/icon_128x128.rgba"),
+                );
+                ctx.load_texture("openxtw5_info_logo", img, egui::TextureOptions::LINEAR)
+            });
+            let tex_id = tex.id();
+            let mut close_info = false;
+            egui::Window::new(t.info_title)
+                .collapsible(false)
+                .resizable(false)
+                .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+                .show(ctx, |ui| {
+                    ui.set_min_width(340.0);
+                    ui.vertical_centered(|ui| {
+                        ui.add_space(6.0);
+                        ui.image((tex_id, Vec2::splat(128.0)));
+                        ui.add_space(8.0);
+                        ui.label(RichText::new("OpenXTW5").strong().size(20.0));
+                        ui.label(RichText::new(t.info_subtitle).size(12.5).color(th.muted));
+                    });
+                    ui.add_space(8.0);
+                    ui.separator();
+                    ui.add_space(6.0);
+                    egui::Grid::new("info_meta")
+                        .num_columns(2)
+                        .spacing([14.0, 6.0])
+                        .show(ui, |ui| {
+                            ui.label(RichText::new(t.info_version).color(th.muted));
+                            ui.label(RichText::new(concat!("v", env!("CARGO_PKG_VERSION"))).strong());
+                            ui.end_row();
+
+                            ui.label(RichText::new(t.info_author).color(th.muted));
+                            ui.label("Scan409");
+                            ui.end_row();
+
+                            ui.label(RichText::new(t.info_license).color(th.muted));
+                            ui.label("MIT License");
+                            ui.end_row();
+
+                            ui.label(RichText::new(t.info_github).color(th.muted));
+                            ui.hyperlink_to(
+                                "https://github.com/Scan409/OpenXTW5",
+                                "https://github.com/Scan409/OpenXTW5",
+                            );
+                            ui.end_row();
+                        });
+                    ui.add_space(8.0);
+                    match &self.update_state {
+                        UpdateState::Idle => {}
+                        UpdateState::Checking => {
+                            ui.label(RichText::new(t.checking_update).size(12.0).color(th.muted));
+                        }
+                        UpdateState::UpToDate => {
+                            ui.label(RichText::new(t.up_to_date).size(12.5).color(th.ok_col));
+                        }
+                        UpdateState::Available(tag) => {
+                            ui.horizontal(|ui| {
+                                ui.label(
+                                    RichText::new(format!("{}: {}", t.update_available, tag))
+                                        .strong()
+                                        .color(th.ok_col),
+                                );
+                                ui.hyperlink_to(
+                                    t.download_update,
+                                    "https://github.com/Scan409/OpenXTW5/releases/latest",
+                                );
+                            });
+                        }
+                        UpdateState::Error(err) => {
+                            ui.label(RichText::new(err).size(12.0).color(th.err_col));
+                        }
+                    }
+                    ui.add_space(10.0);
+                    let is_checking = matches!(self.update_state, UpdateState::Checking);
+                    let mut start_check = false;
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(!is_checking, egui::Button::new(t.check_update)).clicked() {
+                            start_check = true;
+                        }
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if ui.button(t.close).clicked() {
+                                close_info = true;
+                            }
+                        });
+                    });
+                    if start_check {
+                        self.update_state = UpdateState::Checking;
+                        let (tx, rx) = mpsc::channel();
+                        self.update_rx = Some(rx);
+                        let ctx_clone = ctx.clone();
+                        thread::spawn(move || {
+                            let _ = tx.send(fetch_latest_github_tag());
+                            ctx_clone.request_repaint();
+                        });
+                    }
+                });
+            if close_info {
+                self.show_info = false;
+            }
+        }
     }
 }
 
@@ -2242,7 +2384,7 @@ fn main() -> eframe::Result<()> {
             .with_inner_size([1180.0, 800.0])
             .with_min_inner_size([980.0, 640.0])
             .with_icon(icon)
-            .with_title("OpenXTW5 - High-Speed ROM Programmer (Rust)"),
+            .with_title("OpenXTW5 - High-Speed ROM Programmer"),
         ..Default::default()
     };
     eframe::run_native(
@@ -2250,4 +2392,87 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(|cc| Ok(Box::new(OpenXtw5App::new(cc)))),
     )
+}
+
+fn fetch_latest_github_tag() -> Result<String, String> {
+    use std::ptr::{null, null_mut};
+    use windows_sys::Win32::Networking::WinHttp::{
+        WinHttpCloseHandle, WinHttpConnect, WinHttpOpen, WinHttpOpenRequest, WinHttpReadData,
+        WinHttpReceiveResponse, WinHttpSendRequest, WinHttpSetTimeouts,
+        WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY, WINHTTP_FLAG_SECURE,
+    };
+
+    struct HandleGuard(*mut std::ffi::c_void);
+    impl Drop for HandleGuard {
+        fn drop(&mut self) {
+            if !self.0.is_null() {
+                unsafe {
+                    WinHttpCloseHandle(self.0);
+                }
+            }
+        }
+    }
+
+    let to_wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(Some(0)).collect() };
+    let ua = to_wide("OpenXTW5-UpdateCheck/1.0");
+    let host = to_wide("api.github.com");
+    let verb = to_wide("GET");
+    let path = to_wide("/repos/Scan409/OpenXTW5/releases/latest");
+    let hdr = to_wide("Accept: application/vnd.github+json\r\n");
+
+    unsafe {
+        let session = HandleGuard(WinHttpOpen(
+            ua.as_ptr(),
+            WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+            null(),
+            null(),
+            0,
+        ));
+        if session.0.is_null() {
+            return Err("WinHttpOpen failed".into());
+        }
+        WinHttpSetTimeouts(session.0, 5000, 5000, 5000, 5000);
+
+        let conn = HandleGuard(WinHttpConnect(session.0, host.as_ptr(), 443, 0));
+        if conn.0.is_null() {
+            return Err("Failed to connect to GitHub API".into());
+        }
+
+        let req = HandleGuard(WinHttpOpenRequest(
+            conn.0,
+            verb.as_ptr(),
+            path.as_ptr(),
+            null(),
+            null(),
+            null_mut(),
+            WINHTTP_FLAG_SECURE,
+        ));
+        if req.0.is_null() {
+            return Err("WinHttpOpenRequest failed".into());
+        }
+
+        if WinHttpSendRequest(req.0, hdr.as_ptr(), u32::MAX, null(), 0, 0, 0) == 0 {
+            return Err("GitHub request failed (check network)".into());
+        }
+        if WinHttpReceiveResponse(req.0, null_mut()) == 0 {
+            return Err("GitHub response failed".into());
+        }
+
+        let mut body = Vec::with_capacity(8192);
+        let mut buf = [0u8; 4096];
+        while body.len() < 65536 {
+            let mut read: u32 = 0;
+            if WinHttpReadData(req.0, buf.as_mut_ptr() as *mut _, buf.len() as u32, &mut read) == 0 {
+                return Err("WinHttpReadData failed".into());
+            }
+            if read == 0 {
+                break;
+            }
+            body.extend_from_slice(&buf[..read as usize]);
+        }
+
+        let text = String::from_utf8_lossy(&body);
+        extract_json_string(&text, "tag_name")
+            .ok_or_else(|| "Latest release tag not found in GitHub response".into())
+    }
 }

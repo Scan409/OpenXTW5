@@ -183,6 +183,44 @@ pub fn parse_packet(raw: &[u8]) -> Result<(u8, &[u8]), String> {
     Ok((opcode, &raw[6..6 + plen]))
 }
 
+/// Extract a string field value from simple JSON responses (used for GitHub API `tag_name`).
+pub fn extract_json_string(json: &str, key: &str) -> Option<String> {
+    let needle = format!("\"{}\"", key);
+    let idx = json.find(&needle)?;
+    let mut rest = json[idx + needle.len()..].trim_start();
+    rest = rest.strip_prefix(':')?.trim_start();
+    let rest = rest.strip_prefix('"')?;
+    let mut out = String::new();
+    let mut escaped = false;
+    for ch in rest.chars() {
+        if escaped {
+            out.push(ch);
+            escaped = false;
+        } else if ch == '\\' {
+            escaped = true;
+        } else if ch == '"' {
+            return Some(out);
+        } else {
+            out.push(ch);
+        }
+    }
+    None
+}
+
+pub fn parse_semver(s: &str) -> Option<(u32, u32, u32)> {
+    let clean = s.trim().trim_start_matches(['v', 'V']);
+    let mut parts = clean.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch_str = parts.next()?.split(['-', '+']).next()?;
+    let patch = patch_str.parse().ok()?;
+    Some((major, minor, patch))
+}
+
+pub fn is_newer_version(current: &str, latest: &str) -> bool {
+    matches!((parse_semver(current), parse_semver(latest)), (Some(c), Some(l)) if l > c)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -225,5 +263,15 @@ mod tests {
         assert_eq!(find_pattern(buf, b"5A", 0), Some(6));
         assert_eq!(find_pattern(buf, b"5A", 7), Some(15));
         assert_eq!(find_pattern(buf, b"5A", 16), Some(6));
+    }
+
+    #[test]
+    fn test_update_version_parsing() {
+        let sample = r#"{"url":"https://api.github.com/","tag_name": "v0.3.8", "name":"OpenXTW5 \"next\""}"#;
+        assert_eq!(extract_json_string(sample, "tag_name").as_deref(), Some("v0.3.8"));
+        assert!(is_newer_version("0.3.7", "v0.3.8"));
+        assert!(!is_newer_version("0.3.7", "v0.3.7"));
+        assert!(!is_newer_version("0.3.7", "v0.3.6"));
+        assert!(is_newer_version("0.3.9", "v0.4.0"));
     }
 }
