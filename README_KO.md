@@ -1,6 +1,6 @@
 ## OpenXTW5
 
-<img align="right" width="96" src="assets/logo.png" alt="OpenXTW5 로고">
+<img align="right" width="160" src="assets/logo.png" alt="OpenXTW5 로고">
 
 [English](README.md)
 
