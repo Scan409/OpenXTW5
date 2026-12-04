@@ -183,6 +183,97 @@ impl Theme {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum ThemeMode {
+    System,
+    Light,
+    Dark,
+}
+
+impl ThemeMode {
+    fn next(self) -> Self {
+        match self {
+            ThemeMode::System => ThemeMode::Light,
+            ThemeMode::Light => ThemeMode::Dark,
+            ThemeMode::Dark => ThemeMode::System,
+        }
+    }
+
+    fn as_str(self) -> &'static str {
+        match self {
+            ThemeMode::System => "system",
+            ThemeMode::Light => "light",
+            ThemeMode::Dark => "dark",
+        }
+    }
+
+    fn from_str(s: &str) -> Self {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "dark" => ThemeMode::Dark,
+            "light" => ThemeMode::Light,
+            _ => ThemeMode::System,
+        }
+    }
+
+    fn is_dark(self, ctx: &egui::Context) -> bool {
+        match self {
+            ThemeMode::System => {
+                matches!(ctx.input(|i| i.raw.system_theme), Some(egui::Theme::Dark))
+            }
+            ThemeMode::Dark => true,
+            ThemeMode::Light => false,
+        }
+    }
+}
+
+fn config_path() -> PathBuf {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            return dir.join("openxtw5.ini");
+        }
+    }
+    PathBuf::from("openxtw5.ini")
+}
+
+fn parse_config(text: &str) -> (ThemeMode, Lang) {
+    let mut theme = ThemeMode::System;
+    let mut lang = Lang::Ko;
+    for line in text.lines() {
+        if let Some((k, v)) = line.split_once('=') {
+            match k.trim() {
+                "theme" => theme = ThemeMode::from_str(v),
+                "lang" => {
+                    lang = match v.trim().to_ascii_lowercase().as_str() {
+                        "en" => Lang::En,
+                        _ => Lang::Ko,
+                    };
+                }
+                _ => {}
+            }
+        }
+    }
+    (theme, lang)
+}
+
+fn format_config(theme: ThemeMode, lang: Lang) -> String {
+    let lang_str = match lang {
+        Lang::Ko => "ko",
+        Lang::En => "en",
+    };
+    format!("theme={}\nlang={}\n", theme.as_str(), lang_str)
+}
+
+fn load_config() -> (ThemeMode, Lang) {
+    match std::fs::read_to_string(config_path()) {
+        Ok(text) => parse_config(&text),
+        Err(_) => (ThemeMode::System, Lang::Ko),
+    }
+}
+
+fn save_config(theme: ThemeMode, lang: Lang) {
+    let _ = std::fs::write(config_path(), format_config(theme, lang));
+}
+
 enum WorkerMsg {
     Progress(f32, String),
     Log(String),
@@ -201,7 +292,8 @@ enum UpdateState {
 
 struct OpenXtw5App {
     lang: Lang,
-    dark_mode: bool,
+    theme_mode: ThemeMode,
+    applied_dark: bool,
     auto_opts: AutoOptions,
     safe_read_x2: bool,
 
@@ -246,8 +338,10 @@ struct OpenXtw5App {
 
 impl OpenXtw5App {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
+        let (theme_mode, lang) = load_config();
+        let applied_dark = theme_mode.is_dark(&cc.egui_ctx);
         setup_fonts(&cc.egui_ctx);
-        apply_visuals(&cc.egui_ctx, false);
+        apply_visuals(&cc.egui_ctx, applied_dark);
 
         let mut logs = Vec::new();
         let db_path = ChipDb::default_save_path();
@@ -286,8 +380,9 @@ impl OpenXtw5App {
         let init_crc32 = crc32_ieee(&init_buf);
 
         let mut app = Self {
-            lang: Lang::Ko,
-            dark_mode: false,
+            lang,
+            theme_mode,
+            applied_dark,
             auto_opts: AutoOptions::default(),
             safe_read_x2: false,
             db,
@@ -1265,7 +1360,22 @@ impl OpenXtw5App {
 }
 
 impl eframe::App for OpenXtw5App {
+    fn clear_color(&self, _visuals: &egui::Visuals) -> [f32; 4] {
+        let th = if self.applied_dark { Theme::dark() } else { Theme::light() };
+        [
+            th.bg.r() as f32 / 255.0,
+            th.bg.g() as f32 / 255.0,
+            th.bg.b() as f32 / 255.0,
+            1.0,
+        ]
+    }
+
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let is_dark = self.theme_mode.is_dark(ctx);
+        if is_dark != self.applied_dark {
+            self.applied_dark = is_dark;
+            apply_visuals(ctx, is_dark);
+        }
         self.poll_worker();
         self.refresh_filter_if_needed();
 
@@ -1284,7 +1394,7 @@ impl eframe::App for OpenXtw5App {
         }
 
         let t = self.lang.t();
-        let th = if self.dark_mode { Theme::dark() } else { Theme::light() };
+        let th = if self.applied_dark { Theme::dark() } else { Theme::light() };
 
         // 1. Top Icon Toolbar + Options Strip
         egui::TopBottomPanel::top("toolbar")
@@ -1387,20 +1497,31 @@ impl eframe::App for OpenXtw5App {
                         self.cancel_flag.store(true, Ordering::Relaxed);
                     }
 
-                    // Right side: Dark/Light toggle + Language toggle + Info button
+                    // Right side: Theme mode toggle + Language toggle + Info button
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         if ui.selectable_label(self.lang == Lang::En, "English").clicked() {
                             self.lang = Lang::En;
+                            save_config(self.theme_mode, self.lang);
                         }
                         ui.label(RichText::new("|").color(th.muted));
                         if ui.selectable_label(self.lang == Lang::Ko, "한국어").clicked() {
                             self.lang = Lang::Ko;
+                            save_config(self.theme_mode, self.lang);
                         }
                         ui.separator();
-                        let mode_lbl = if self.dark_mode { t.light_mode } else { t.dark_mode };
+                        let mode_lbl = match self.theme_mode {
+                            ThemeMode::System => t.system_mode,
+                            ThemeMode::Light => t.light_mode,
+                            ThemeMode::Dark => t.dark_mode,
+                        };
                         if ui.button(mode_lbl).clicked() {
-                            self.dark_mode = !self.dark_mode;
-                            apply_visuals(ctx, self.dark_mode);
+                            self.theme_mode = self.theme_mode.next();
+                            save_config(self.theme_mode, self.lang);
+                            let is_dark = self.theme_mode.is_dark(ctx);
+                            if is_dark != self.applied_dark {
+                                self.applied_dark = is_dark;
+                                apply_visuals(ctx, is_dark);
+                            }
                         }
                         if ui.button(t.info_btn).clicked() {
                             self.show_info = true;
@@ -1527,12 +1648,12 @@ impl eframe::App for OpenXtw5App {
 
         // 3. Left Sidebar: Device Card + Sorted Chip Selector + Chip Details
         egui::SidePanel::left("left_panel")
-            .exact_width(300.0)
+            .exact_width(316.0)
             .resizable(false)
             .show_separator_line(false)
             .frame(Frame::none().fill(th.bg).inner_margin(Margin::same(10.0)))
             .show(ctx, |ui| {
-                ui.set_max_width(280.0);
+                ui.set_max_width(292.0);
                 // Card 1: Device Status
                 th.card().show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -1591,7 +1712,7 @@ impl eframe::App for OpenXtw5App {
 
                 ui.add_space(8.0);
 
-                let details_h = 178.0;
+                let details_h = 188.0;
                 let list_card_h = (ui.available_height() - details_h - 10.0).max(145.0);
 
                 // Card 2: Sorted Chip Selector + Integrated Chip DB Manager (+Add / Edit / Delete)
@@ -1811,9 +1932,10 @@ impl eframe::App for OpenXtw5App {
                     let hex_font = FontId::monospace(13.5);
                     egui::ScrollArea::horizontal()
                         .id_salt("hex_hscroll")
+                        .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            let hex_w = ui.available_width().max(640.0);
+                            let hex_w = (ui.available_width() - 18.0).max(640.0);
                             Frame::none()
                                 .fill(th.header_bg)
                                 .stroke(Stroke::new(1.0_f32, th.border))
@@ -1838,6 +1960,7 @@ impl eframe::App for OpenXtw5App {
                                 .inner_margin(Margin::symmetric(8.0, 4.0))
                                 .show(ui, |ui| {
                                     ui.set_min_width(hex_w);
+                                    ui.spacing_mut().item_spacing.y = 0.0;
                                     let total_rows = (self.buffer.len() + 15) / 16;
                                     let row_height = 18.0;
                                     let mut scroll =
@@ -1858,7 +1981,6 @@ impl eframe::App for OpenXtw5App {
                                         TextFormat::simple(hex_font.clone(), th.ascii_col);
 
                                     scroll.show_rows(ui, row_height, total_rows, |ui, row_range| {
-                                        ui.spacing_mut().item_spacing.y = 0.0;
                                         let mut ascii_line = String::with_capacity(22);
                                         let mut tmp = String::with_capacity(16);
                                         for row in row_range {
@@ -2509,5 +2631,22 @@ fn fetch_latest_github_tag() -> Result<String, String> {
         let text = String::from_utf8_lossy(&body);
         extract_json_string(&text, "tag_name")
             .ok_or_else(|| "Latest release tag not found in GitHub response".into())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_config_roundtrip() {
+        for mode in [ThemeMode::System, ThemeMode::Light, ThemeMode::Dark] {
+            for lang in [Lang::Ko, Lang::En] {
+                let s = format_config(mode, lang);
+                let (parsed_mode, parsed_lang) = parse_config(&s);
+                assert_eq!(parsed_mode, mode);
+                assert!(parsed_lang == lang);
+            }
+        }
     }
 }
