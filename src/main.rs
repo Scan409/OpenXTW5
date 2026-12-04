@@ -2191,11 +2191,11 @@ impl eframe::App for OpenXtw5App {
                     ui.add_space(10.0);
                     ui.horizontal(|ui| {
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if ui.button(RichText::new(t.select_btn).strong()).clicked() {
-                                confirmed_pick = Some(picker.picked);
-                            }
                             if ui.button(t.cancel).clicked() {
                                 cancel_pick = true;
+                            }
+                            if ui.button(RichText::new(t.select_btn).strong()).clicked() {
+                                confirmed_pick = Some(picker.picked);
                             }
                         });
                     });
