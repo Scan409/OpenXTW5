@@ -1532,6 +1532,7 @@ impl eframe::App for OpenXtw5App {
             .show_separator_line(false)
             .frame(Frame::none().fill(th.bg).inner_margin(Margin::same(10.0)))
             .show(ctx, |ui| {
+                ui.set_max_width(280.0);
                 // Card 1: Device Status
                 th.card().show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -1629,7 +1630,7 @@ impl eframe::App for OpenXtw5App {
                         self.selected_vendor.as_str()
                     };
                     egui::ComboBox::from_id_salt("vendor_combo")
-                        .width(ui.available_width())
+                        .width((ui.available_width() - 8.0).max(120.0))
                         .selected_text(cur_vendor_label)
                         .show_ui(ui, |ui| {
                             ui.selectable_value(&mut self.selected_vendor, String::new(), t.all_vendors);
@@ -1640,11 +1641,11 @@ impl eframe::App for OpenXtw5App {
 
                     ui.add_space(4.0);
                     ui.horizontal(|ui| {
-                        let w = ui.available_width() - 26.0;
+                        let w = (ui.available_width() - 42.0).max(100.0);
                         ui.add(
                             egui::TextEdit::singleline(&mut self.search_query)
                                 .hint_text(t.search_hint)
-                                .desired_width(w.max(100.0)),
+                                .desired_width(w),
                         );
                         if ui.small_button("×").clicked() {
                             self.search_query.clear();
@@ -1661,6 +1662,7 @@ impl eframe::App for OpenXtw5App {
                         .rounding(Rounding::same(4.0))
                         .inner_margin(Margin::symmetric(4.0, 2.0))
                         .show(ui, |ui| {
+                            ui.set_max_width(258.0);
                             egui::ScrollArea::vertical()
                                 .max_height(scroll_h)
                                 .auto_shrink([false, false])
@@ -1701,6 +1703,7 @@ impl eframe::App for OpenXtw5App {
 
                 // Card 3: Selected Chip Details
                 th.card().show(ui, |ui| {
+                    ui.set_min_width(ui.available_width());
                     ui.label(RichText::new(t.chip_details).strong().size(13.5));
                     ui.add_space(4.0);
                     if let Some(c) = self.current_chip().cloned() {
@@ -1806,107 +1809,136 @@ impl eframe::App for OpenXtw5App {
                     ui.add_space(6.0);
 
                     let hex_font = FontId::monospace(13.5);
-                    Frame::none()
-                        .fill(th.header_bg)
-                        .stroke(Stroke::new(1.0_f32, th.border))
-                        .inner_margin(Margin::symmetric(8.0, 4.0))
+                    egui::ScrollArea::horizontal()
+                        .id_salt("hex_hscroll")
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
-                            ui.set_min_width(ui.available_width());
-                            ui.label(
-                                RichText::new(
-                                    "Offset (h)  00 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F   Decoded text",
-                                )
-                                .font(hex_font.clone())
-                                .color(th.offset_col),
-                            );
-                        });
+                            let hex_w = ui.available_width().max(640.0);
+                            Frame::none()
+                                .fill(th.header_bg)
+                                .stroke(Stroke::new(1.0_f32, th.border))
+                                .inner_margin(Margin::symmetric(8.0, 4.0))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(hex_w);
+                                    ui.add(
+                                        egui::Label::new(
+                                            RichText::new(
+                                                "Offset (h)  00 01 02 03 04 05 06 07  08 09 0A 0B 0C 0D 0E 0F   Decoded text",
+                                            )
+                                            .font(hex_font.clone())
+                                            .color(th.offset_col),
+                                        )
+                                        .extend(),
+                                    );
+                                });
 
-                    Frame::none()
-                        .fill(th.card_bg)
-                        .stroke(Stroke::new(1.0_f32, th.border))
-                        .inner_margin(Margin::symmetric(8.0, 4.0))
-                        .show(ui, |ui| {
-                            let total_rows = (self.buffer.len() + 15) / 16;
-                            let row_height = 18.0;
-                            let row_stride = row_height + ui.spacing().item_spacing.y;
-                            let mut scroll = egui::ScrollArea::vertical().auto_shrink([false, false]);
-                            if let Some(target_row) = self.scroll_to_row.take() {
-                                let clamped = target_row.min(total_rows.saturating_sub(1));
-                                scroll = scroll.vertical_scroll_offset(clamped as f32 * row_stride);
-                            }
-
-                            let fmt_off = TextFormat::simple(hex_font.clone(), th.offset_col);
-                            let fmt_ff = TextFormat::simple(hex_font.clone(), th.byte_ff);
-                            let fmt_00 = TextFormat::simple(hex_font.clone(), th.byte_00);
-                            let fmt_data = TextFormat::simple(hex_font.clone(), th.byte_data);
-                            let fmt_ascii = TextFormat::simple(hex_font.clone(), th.ascii_col);
-
-                            scroll.show_rows(ui, row_height, total_rows, |ui, row_range| {
-                                let mut ascii_line = String::with_capacity(22);
-                                let mut tmp = String::with_capacity(16);
-                                for row in row_range {
-                                    let offset = row * 16;
-                                    let end = (offset + 16).min(self.buffer.len());
-                                    ascii_line.clear();
-                                    ascii_line.push_str("  ");
-
-                                    let mut job = LayoutJob::default();
-                                    tmp.clear();
-                                    let _ = write!(tmp, "{:08X}    ", offset);
-                                    job.append(&tmp, 0.0, fmt_off.clone());
-
-                                    // Batch adjacent bytes of the same color class for minimal spans
-                                    let mut run_text = String::with_capacity(56);
-                                    let mut run_kind: u8 = 255; // 0=ff, 1=00, 2=data
-
-                                    let flush_run = |job: &mut LayoutJob, text: &mut String, kind: u8| {
-                                        if !text.is_empty() {
-                                            let fmt = match kind {
-                                                0 => fmt_ff.clone(),
-                                                1 => fmt_00.clone(),
-                                                _ => fmt_data.clone(),
-                                            };
-                                            job.append(text, 0.0, fmt);
-                                            text.clear();
-                                        }
-                                    };
-
-                                    for i in 0..16 {
-                                        if i == 8 {
-                                            run_text.push(' ');
-                                        }
-                                        if offset + i < end {
-                                            let b = self.buffer[offset + i];
-                                            let kind = match b {
-                                                0xFF => 0,
-                                                0x00 => 1,
-                                                _ => 2,
-                                            };
-                                            if kind != run_kind {
-                                                flush_run(&mut job, &mut run_text, run_kind);
-                                                run_kind = kind;
-                                            }
-                                            let _ = write!(run_text, "{:02X} ", b);
-                                            ascii_line.push(if (0x20..=0x7E).contains(&b) {
-                                                b as char
-                                            } else {
-                                                '.'
-                                            });
-                                        } else {
-                                            run_text.push_str("   ");
-                                            ascii_line.push(' ');
-                                        }
+                            Frame::none()
+                                .fill(th.card_bg)
+                                .stroke(Stroke::new(1.0_f32, th.border))
+                                .inner_margin(Margin::symmetric(8.0, 4.0))
+                                .show(ui, |ui| {
+                                    ui.set_min_width(hex_w);
+                                    let total_rows = (self.buffer.len() + 15) / 16;
+                                    let row_height = 18.0;
+                                    let mut scroll =
+                                        egui::ScrollArea::vertical().auto_shrink([false, false]);
+                                    if let Some(target_row) = self.scroll_to_row.take() {
+                                        let clamped = target_row.min(total_rows.saturating_sub(1));
+                                        scroll = scroll
+                                            .vertical_scroll_offset(clamped as f32 * row_height);
                                     }
-                                    flush_run(&mut job, &mut run_text, run_kind);
-                                    job.append(&ascii_line, 0.0, fmt_ascii.clone());
 
-                                    let row_bg = if row % 2 == 1 { th.zebra_bg } else { th.card_bg };
-                                    Frame::none().fill(row_bg).show(ui, |ui| {
-                                        ui.set_min_width(ui.available_width());
-                                        ui.label(job);
+                                    let fmt_off =
+                                        TextFormat::simple(hex_font.clone(), th.offset_col);
+                                    let fmt_ff = TextFormat::simple(hex_font.clone(), th.byte_ff);
+                                    let fmt_00 = TextFormat::simple(hex_font.clone(), th.byte_00);
+                                    let fmt_data =
+                                        TextFormat::simple(hex_font.clone(), th.byte_data);
+                                    let fmt_ascii =
+                                        TextFormat::simple(hex_font.clone(), th.ascii_col);
+
+                                    scroll.show_rows(ui, row_height, total_rows, |ui, row_range| {
+                                        ui.spacing_mut().item_spacing.y = 0.0;
+                                        let mut ascii_line = String::with_capacity(22);
+                                        let mut tmp = String::with_capacity(16);
+                                        for row in row_range {
+                                            let offset = row * 16;
+                                            let end = (offset + 16).min(self.buffer.len());
+                                            ascii_line.clear();
+                                            ascii_line.push_str("  ");
+
+                                            let mut job = LayoutJob::default();
+                                            tmp.clear();
+                                            let _ = write!(tmp, "{:08X}    ", offset);
+                                            job.append(&tmp, 0.0, fmt_off.clone());
+
+                                            // Batch adjacent bytes of the same color class for minimal spans
+                                            let mut run_text = String::with_capacity(56);
+                                            let mut run_kind: u8 = 255; // 0=ff, 1=00, 2=data
+
+                                            let flush_run =
+                                                |job: &mut LayoutJob, text: &mut String, kind: u8| {
+                                                    if !text.is_empty() {
+                                                        let fmt = match kind {
+                                                            0 => fmt_ff.clone(),
+                                                            1 => fmt_00.clone(),
+                                                            _ => fmt_data.clone(),
+                                                        };
+                                                        job.append(text, 0.0, fmt);
+                                                        text.clear();
+                                                    }
+                                                };
+
+                                            for i in 0..16 {
+                                                if i == 8 {
+                                                    run_text.push(' ');
+                                                }
+                                                if offset + i < end {
+                                                    let b = self.buffer[offset + i];
+                                                    let kind = match b {
+                                                        0xFF => 0,
+                                                        0x00 => 1,
+                                                        _ => 2,
+                                                    };
+                                                    if kind != run_kind {
+                                                        flush_run(
+                                                            &mut job,
+                                                            &mut run_text,
+                                                            run_kind,
+                                                        );
+                                                        run_kind = kind;
+                                                    }
+                                                    let _ = write!(run_text, "{:02X} ", b);
+                                                    ascii_line.push(if (0x20..=0x7E).contains(&b) {
+                                                        b as char
+                                                    } else {
+                                                        '.'
+                                                    });
+                                                } else {
+                                                    run_text.push_str("   ");
+                                                    ascii_line.push(' ');
+                                                }
+                                            }
+                                            flush_run(&mut job, &mut run_text, run_kind);
+                                            job.append(&ascii_line, 0.0, fmt_ascii.clone());
+
+                                            let row_bg = if row % 2 == 1 {
+                                                th.zebra_bg
+                                            } else {
+                                                th.card_bg
+                                            };
+                                            Frame::none().fill(row_bg).show(ui, |ui| {
+                                                ui.allocate_ui_with_layout(
+                                                    Vec2::new(hex_w, row_height),
+                                                    egui::Layout::left_to_right(egui::Align::Center),
+                                                    |ui| {
+                                                        ui.add(egui::Label::new(job).extend());
+                                                    },
+                                                );
+                                            });
+                                        }
                                     });
-                                }
-                            });
+                                });
                         });
                 });
             });
