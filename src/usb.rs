@@ -84,6 +84,11 @@ impl Drop for Xtw5Device {
 }
 
 impl Xtw5Device {
+    /// Fast PnP presence check via SetupAPI without opening the USB handle.
+    pub fn is_present() -> bool {
+        Self::find_device_path().is_some()
+    }
+
     pub fn open() -> Result<Self, String> {
         let path = Self::find_device_path().ok_or_else(|| "XTW-5 USB device not found".to_string())?;
         let c_path = CString::new(path).map_err(|e| e.to_string())?;

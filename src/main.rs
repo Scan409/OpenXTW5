@@ -25,6 +25,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{mpsc, Arc};
 use std::thread;
+use std::time::Duration;
 use usb::{DeviceInfo, Xtw5Device};
 
 const SPEEDS: &[(&str, u8)] = &[
@@ -282,6 +283,51 @@ enum WorkerMsg {
     Done(Result<String, String>),
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UsbAction {
+    None,
+    Disconnect,
+    Connect,
+}
+
+fn next_usb_action(
+    event: Option<bool>,
+    connected: bool,
+    busy: bool,
+    pending_reconnect: &mut bool,
+    present_now: impl FnOnce() -> bool,
+) -> UsbAction {
+    match event {
+        Some(false) => {
+            *pending_reconnect = false;
+            if connected {
+                UsbAction::Disconnect
+            } else {
+                UsbAction::None
+            }
+        }
+        Some(true) => {
+            if busy {
+                *pending_reconnect = true;
+                UsbAction::None
+            } else if !connected {
+                UsbAction::Connect
+            } else {
+                UsbAction::None
+            }
+        }
+        None => {
+            if *pending_reconnect && !busy {
+                *pending_reconnect = false;
+                if !connected && present_now() {
+                    return UsbAction::Connect;
+                }
+            }
+            UsbAction::None
+        }
+    }
+}
+
 enum UpdateState {
     Idle,
     Checking,
@@ -318,6 +364,8 @@ struct OpenXtw5App {
     selected_speed: usize,
 
     dev_info: Option<DeviceInfo>,
+    usb_rx: mpsc::Receiver<bool>,
+    pending_reconnect: bool,
     buffer: Vec<u8>,
     buffer_loaded: bool,
     checksum: u32,
@@ -378,6 +426,7 @@ impl OpenXtw5App {
 
         let init_buf = vec![0xFF; 4096];
         let init_crc32 = crc32_ieee(&init_buf);
+        let (usb_tx, usb_rx) = mpsc::channel();
 
         let mut app = Self {
             lang,
@@ -405,6 +454,8 @@ impl OpenXtw5App {
             pending_confirm: None,
             selected_speed: 0, // 9 MHz default
             dev_info: None,
+            usb_rx,
+            pending_reconnect: false,
             buffer: init_buf,
             buffer_loaded: false,
             checksum: 0x000FF000,
@@ -422,6 +473,30 @@ impl OpenXtw5App {
             rx: None,
         };
         app.try_connect();
+        let initial_present = app.dev_info.is_some() || Xtw5Device::is_present();
+        let usb_ctx = cc.egui_ctx.clone();
+        thread::spawn(move || {
+            let mut last = initial_present;
+            loop {
+                thread::sleep(Duration::from_millis(300));
+                let mut now = Xtw5Device::is_present();
+                if now != last {
+                    // Brief settle delay on arrival so WinUSB finishes enumeration before querying device info.
+                    if now {
+                        thread::sleep(Duration::from_millis(150));
+                        now = Xtw5Device::is_present();
+                        if now == last {
+                            continue;
+                        }
+                    }
+                    last = now;
+                    if usb_tx.send(now).is_err() {
+                        break;
+                    }
+                    usb_ctx.request_repaint();
+                }
+            }
+        });
         app
     }
 
@@ -1357,6 +1432,29 @@ impl OpenXtw5App {
             }
         }
     }
+
+    fn poll_usb_presence(&mut self) {
+        let mut latest: Option<bool> = None;
+        while let Ok(present) = self.usb_rx.try_recv() {
+            latest = Some(present);
+        }
+        match next_usb_action(
+            latest,
+            self.dev_info.is_some(),
+            self.busy,
+            &mut self.pending_reconnect,
+            Xtw5Device::is_present,
+        ) {
+            UsbAction::None => {}
+            UsbAction::Disconnect => {
+                self.dev_info = None;
+                self.log("[WARN] XTW-5 USB device disconnected");
+            }
+            UsbAction::Connect => {
+                self.try_connect();
+            }
+        }
+    }
 }
 
 impl eframe::App for OpenXtw5App {
@@ -1377,6 +1475,7 @@ impl eframe::App for OpenXtw5App {
             apply_visuals(ctx, is_dark);
         }
         self.poll_worker();
+        self.poll_usb_presence();
         self.refresh_filter_if_needed();
 
         // Drag-and-drop ROM/BIOS file loading (.bin / .rom / .cap)
@@ -2648,5 +2747,25 @@ mod tests {
                 assert!(parsed_lang == lang);
             }
         }
+    }
+
+    #[test]
+    fn test_usb_presence_transitions() {
+        let mut pending = false;
+        assert_eq!(next_usb_action(Some(false), true, false, &mut pending, || false), UsbAction::Disconnect);
+        assert_eq!(next_usb_action(Some(false), false, false, &mut pending, || false), UsbAction::None);
+        assert_eq!(next_usb_action(Some(true), false, false, &mut pending, || true), UsbAction::Connect);
+        assert_eq!(next_usb_action(Some(true), true, false, &mut pending, || true), UsbAction::None);
+
+        // Arrival while busy defers reconnect until idle and still present.
+        assert_eq!(next_usb_action(Some(true), false, true, &mut pending, || true), UsbAction::None);
+        assert!(pending);
+        assert_eq!(next_usb_action(None, false, false, &mut pending, || true), UsbAction::Connect);
+        assert!(!pending);
+
+        // Disconnect while busy clears pending reconnect and disconnects immediately.
+        pending = true;
+        assert_eq!(next_usb_action(Some(false), true, true, &mut pending, || false), UsbAction::Disconnect);
+        assert!(!pending);
     }
 }
