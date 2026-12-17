@@ -55,10 +55,10 @@ const CAPACITIES: &[(&str, u32)] = &[
     ("256 MB (2 Gbit)", 256 * 1024 * 1024),
 ];
 
+// The programmer has no 2.5V rail: XTW-5.exe sends anything but 1800/5000 mV as 3.3V.
 const VOLTAGES: &[(&str, u16)] = &[
-    ("3.3V (3300 mV)", 3300),
     ("1.8V (1800 mV)", 1800),
-    ("5.0V (5000 mV)", 5000),
+    ("3.3V (3300 mV)", 3300),
 ];
 
 const PAGE_SIZES: &[u16] = &[32, 64, 128, 256, 512];
@@ -2333,7 +2333,7 @@ impl eframe::App for OpenXtw5App {
                                 .iter()
                                 .find(|(_, mv)| *mv == ed.voltage_mv)
                                 .map(|(l, _)| *l)
-                                .unwrap_or("3.3V (3300 mV)");
+                                .unwrap_or(voltage_text(ed.voltage_mv));
                             egui::ComboBox::from_id_salt("ed_volt")
                                 .width(210.0)
                                 .selected_text(v_label)
