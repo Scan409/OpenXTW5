@@ -70,7 +70,7 @@
 
 ## Supported Chips
 
-Bundled `data/mdb.yg` includes **920 SPI25 NOR Flash models across 46 vendors** with natural sorting and verified Bulk Erase / 4-byte addressing parameters.
+Bundled `data/mdb.yg` includes **1,241 SPI25 NOR Flash models across 54 vendors** with natural sorting and verified Bulk Erase / 4-byte addressing parameters.
 
 See the complete list in **[Supported Chips (`SUPPORTED_CHIPS.md`)](SUPPORTED_CHIPS.md)**.
 

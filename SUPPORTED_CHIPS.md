@@ -1,63 +1,75 @@
 # OpenXTW5 Supported 25-Series SPI Flash Chips
 
-Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback for unlisted 25-series SPI NOR Flash chips, and built-in Add / Edit / Delete support in `data/mdb.yg`).
+Total: **1241 models** across **54 vendors** (chips not listed here must be added with `+ Add` and the correct voltage before Read / Erase / Write).
 
 ## Summary by Vendor
 
 | Vendor | Models |
 |---|---:|
-| [ACE](#ace) | 1 |
-| [ADESTO](#adesto) | 23 |
-| [AMIC](#amic) | 21 |
+| [ACE](#ace) | 5 |
+| [ADESTO](#adesto) | 24 |
+| [AMIC](#amic) | 25 |
 | [ATMEL](#atmel) | 26 |
 | [ATO](#ato) | 1 |
 | [BERG_MICRO](#berg-micro) | 4 |
-| [BOYA](#boya) | 38 |
+| [BOYA](#boya) | 47 |
 | [CF](#cf) | 1 |
+| [CXF](#cxf) | 2 |
 | [DEUTRON](#deutron) | 2 |
-| [DOUQI](#douqi) | 1 |
+| [DOSILICON](#dosilicon) | 7 |
+| [DOUQI](#douqi) | 2 |
 | [EFST](#efst) | 12 |
-| [EON](#eon) | 52 |
+| [EON](#eon) | 87 |
+| [ESMT](#esmt) | 7 |
 | [EXCELSEMI](#excelsemi) | 9 |
-| [FIDELIX](#fidelix) | 5 |
+| [FIDELIX](#fidelix) | 12 |
 | [FREMONT](#fremont) | 1 |
-| [FUDAN](#fudan) | 17 |
-| [GENERALPLUS](#generalplus) | 3 |
+| [FUDAN](#fudan) | 24 |
+| [GENERALPLUS](#generalplus) | 4 |
 | [GENITOP](#genitop) | 1 |
-| [GIGADEVICE](#gigadevice) | 119 |
+| [GIANTEC](#giantec) | 10 |
+| [GIGADEVICE](#gigadevice) | 142 |
 | [ICE](#ice) | 1 |
 | [INNOMEM](#innomem) | 4 |
 | [INTEL](#intel) | 7 |
-| [ISSI](#issi) | 4 |
+| [ISSI](#issi) | 27 |
 | [KHIC](#khic) | 9 |
-| [MICRON](#micron) | 11 |
+| [MICRON](#micron) | 27 |
 | [MSHINE](#mshine) | 7 |
-| [MXIC](#mxic) | 186 |
+| [MXIC](#mxic) | 196 |
 | [NANTRONICS](#nantronics) | 6 |
 | [NEUMEM](#neumem) | 5 |
 | [NEXFLASH](#nexflash) | 6 |
-| [NUMONYX](#numonyx) | 16 |
-| [PARAGON](#paragon) | 1 |
-| [PCT](#pct) | 8 |
-| [PFLASH](#pflash) | 3 |
+| [NUMONYX](#numonyx) | 18 |
+| [ONSEMI](#onsemi) | 2 |
+| [PARAGON](#paragon) | 6 |
+| [PCT](#pct) | 12 |
+| [PFLASH](#pflash) | 11 |
 | [PMC](#pmc) | 19 |
-| [PUYA](#puya) | 65 |
+| [PUYA](#puya) | 71 |
 | [SANYO](#sanyo) | 7 |
-| [SPANSION](#spansion) | 21 |
+| [SPANSION](#spansion) | 33 |
 | [SST](#sst) | 19 |
 | [ST](#st) | 16 |
 | [TERRA](#terra) | 10 |
-| [WINBOND](#winbond) | 101 |
-| [XMC](#xmc) | 11 |
-| [XTX](#xtx) | 23 |
-| [ZBIT](#zbit) | 11 |
+| [UCUNDATA](#ucundata) | 9 |
+| [WINBOND](#winbond) | 122 |
+| [XMC](#xmc) | 51 |
+| [XTX](#xtx) | 28 |
+| [YUCHUANG](#yuchuang) | 6 |
+| [ZBIT](#zbit) | 32 |
 | [ZEMPRO](#zempro) | 6 |
+| [ZETTA](#zetta) | 13 |
 
 ## ACE
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
 | `ACE25A128G` | 16 MB | 1.8V | 256 B | `E0 60 18` |
+| `ACE25AC100G` | 128 KB | 3.3V | 256 B | `0E 40 11` |
+| `ACE25AC200G` | 256 KB | 3.3V | 256 B | `0E 40 12` |
+| `ACE25AC400G` | 512 KB | 3.3V | 256 B | `0E 40 13` |
+| `ACE25AC512G` | 64 KB | 3.3V | 256 B | `0E 40 10` |
 
 ## ADESTO
 
@@ -68,6 +80,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `AT25DF041B` | 512 KB | 3.3V | 256 B | `1F 44 02` |
 | `AT25DF081A` | 1 MB | 3.3V | 256 B | `1F 45 01` |
 | `AT25DF641A` | 8 MB | 3.3V | 256 B | `1F 48 00` |
+| `AT25DN256` | 32 KB | 3.3V | 256 B | `1F 40 00` |
 | `AT25FF321A` | 4 MB | 3.3V | 256 B | `1F 47 08` |
 | `AT25QF128A` | 16 MB | 3.3V | 256 B | `1F 89 01` |
 | `AT25QL128A` | 16 MB | 1.8V | 256 B | `1F 42 18` |
@@ -91,6 +104,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
+| `A25L05P` | 64 KB | 3.3V | 256 B | `37 20 10` |
 | `A25L05PT` | 64 KB | 3.3V | 256 B | `37 20 20` |
 | `A25L05PU` | 64 KB | 3.3V | 256 B | `37 20 10` |
 | `A25L010` | 128 KB | 3.3V | 256 B | `37 30 11` |
@@ -111,7 +125,10 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `A25L80PU` | 1 MB | 3.3V | 256 B | `37 20 14` |
 | `A25L512` | 64 KB | 3.3V | 256 B | `37 30 10` |
 | `A25LQ16` | 2 MB | 3.3V | 256 B | `37 40 15` |
+| `A25LQ32` | 4 MB | 3.3V | 256 B | `37 40 16` |
 | `A25LQ32A` | 4 MB | 3.3V | 256 B | `37 40 16` |
+| `A25LQ64` | 8 MB | 3.3V | 256 B | `37 40 17` |
+| `A25LQ080` | 1 MB | 3.3V | 256 B | `37 40 14` |
 
 ## ATMEL
 
@@ -178,12 +195,16 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `BY25D80` | 1 MB | 3.3V | 256 B | `68 40 14` |
 | `BY25D80AS` | 1 MB | 3.3V | 256 B | `68 40 14` |
 | `BY25FQ256ES` | 32 MB | 3.3V | 256 B | `85 40 19` |
+| `BY25Q05AW` | 64 KB | 3.3V | 256 B | `68 10 10` |
+| `BY25Q10AL_18` | 128 KB | 1.8V | 256 B | `68 60 11` |
+| `BY25Q10AW` | 128 KB | 3.3V | 256 B | `68 10 11` |
 | `BY25Q16BL` | 2 MB | 1.8V | 256 B | `68 10 15` |
 | `BY25Q16BS` | 2 MB | 3.3V | 256 B | `68 40 15` |
 | `BY25Q16ES` | 2 MB | 3.3V | 256 B | `68 40 15` |
 | `BY25Q16EV` | 2 MB | 3.3V | 256 B | `68 40 15` |
 | `BY25Q20AL` | 256 KB | 1.8V | 256 B | `68 60 12` |
 | `BY25Q20AS` | 256 KB | 3.3V | 256 B | `E0 40 12` |
+| `BY25Q20BL_18` | 256 KB | 1.8V | 256 B | `68 10 12` |
 | `BY25Q32A` | 4 MB | 3.3V | 256 B | `68 60 16` |
 | `BY25Q32AL` | 4 MB | 1.8V | 256 B | `68 60 16` |
 | `BY25Q32BS` | 4 MB | 3.3V | 256 B | `68 40 16` |
@@ -193,13 +214,18 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `BY25Q40AL` | 512 KB | 1.8V | 256 B | `68 60 13` |
 | `BY25Q40AS` | 512 KB | 3.3V | 256 B | `E0 40 13` |
 | `BY25Q40AW` | 512 KB | 3.3V | 256 B | `68 10 13` |
+| `BY25Q40BL` | 512 KB | 1.8V | 256 B | `68 10 13` |
+| `BY25Q64AL_18` | 8 MB | 1.8V | 256 B | `68 60 17` |
 | `BY25Q64AS` | 8 MB | 3.3V | 256 B | `68 40 17` |
 | `BY25Q64ES` | 8 MB | 3.3V | 256 B | `68 40 17` |
+| `BY25Q80AW_18` | 1 MB | 1.8V | 256 B | `68 10 14` |
 | `BY25Q80BS` | 1 MB | 3.3V | 256 B | `68 40 14` |
 | `BY25Q80ES` | 1 MB | 3.3V | 256 B | `68 40 14` |
 | `BY25Q128AS` | 16 MB | 3.3V | 256 B | `68 40 18` |
 | `BY25Q128EL` | 16 MB | 1.8V | 256 B | `68 60 18` |
 | `BY25Q128ES` | 16 MB | 3.3V | 256 B | `68 40 18` |
+| `BY25Q128FS` | 16 MB | 3.3V | 256 B | `68 41 18` |
+| `BY25Q256ES` | 32 MB | 3.3V | 256 B | `68 40 19` |
 | `BY25Q256FS` | 32 MB | 3.3V | 256 B | `68 49 19` |
 
 ## CF
@@ -208,6 +234,13 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 |---|---:|---:|---:|---|
 | `TJ25Q08MA` | 1 MB | 3.3V | 256 B | `C7 40 14` |
 
+## CXF
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `GM25Q64A` | 8 MB | 3.3V | 256 B | `1C 40 17` |
+| `GM25Q128A` | 16 MB | 3.3V | 256 B | `1C 40 18` |
+
 ## DEUTRON
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
@@ -215,11 +248,24 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `AC25LV010` | 128 KB | 3.3V | 256 B | `9D 7C 00` |
 | `AC25LV512` | 64 KB | 3.3V | 256 B | `9D 7B 00` |
 
+## DOSILICON
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `DS25M4AB_18` | 16 MB | 1.8V | 256 B | `E5 42 18` |
+| `DS25M4AE_18` | 16 MB | 1.8V | 256 B | `E5 41 18` |
+| `DS25M4BA_18` | 32 MB | 1.8V | 256 B | `E5 42 19` |
+| `DS25M4CB_18` | 64 MB | 1.8V | 256 B | `E5 40 1A` |
+| `DS25M64E_18` | 8 MB | 1.8V | 256 B | `E5 41 17` |
+| `DS25Q4AA` | 16 MB | 3.3V | 256 B | `E5 31 18` |
+| `DS25Q64A` | 8 MB | 3.3V | 256 B | `E5 31 17` |
+
 ## DOUQI
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
 | `DQ25Q64A` | 8 MB | 3.3V | 256 B | `54 40 17` |
+| `DQ25Q64AS` | 8 MB | 3.3V | 256 B | `54 40 17` |
 
 ## EFST
 
@@ -258,10 +304,14 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `EN25B64T` | 8 MB | 3.3V | 256 B | `1C 20 17` |
 | `EN25B80` | 1 MB | 3.3V | 256 B | `1C 20 14` |
 | `EN25B80T` | 1 MB | 3.3V | 256 B | `1C 20 14` |
+| `EN25E10A` | 128 KB | 3.3V | 256 B | `1C 42 11` |
+| `EN25E40A` | 256 KB | 3.3V | 256 B | `1C 42 13` |
 | `EN25F05` | 64 KB | 3.3V | 256 B | `1C 31 10` |
 | `EN25F10` | 128 KB | 3.3V | 256 B | `1C 31 11` |
+| `EN25F10A` | 128 KB | 3.3V | 256 B | `1C 31 11` |
 | `EN25F16` | 2 MB | 3.3V | 256 B | `1C 31 15` |
 | `EN25F20` | 256 KB | 3.3V | 256 B | `1C 31 12` |
+| `EN25F20A` | 256 KB | 3.3V | 256 B | `1C 31 12` |
 | `EN25F32` | 4 MB | 3.3V | 256 B | `1C 31 16` |
 | `EN25F40` | 512 KB | 3.3V | 256 B | `1C 31 13` |
 | `EN25F64` | 8 MB | 3.3V | 256 B | `1C 31 17` |
@@ -279,21 +329,64 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `EN25P40` | 512 KB | 3.3V | 256 B | `1C 20 13` |
 | `EN25P64` | 8 MB | 3.3V | 256 B | `1C 20 17` |
 | `EN25P80` | 1 MB | 3.3V | 256 B | `1C 20 14` |
+| `EN25Q16` | 2 MB | 3.3V | 256 B | `1C 30 15` |
 | `EN25Q16A` | 2 MB | 3.3V | 256 B | `1C 30 15` |
 | `EN25Q32A` | 4 MB | 3.3V | 256 B | `1C 30 16` |
 | `EN25Q32A` | 4 MB | 3.3V | 256 B | `1C 70 16` |
 | `EN25Q32B` | 4 MB | 3.3V | 256 B | `1C 30 16` |
+| `EN25Q32C` | 4 MB | 3.3V | 256 B | `1C 30 16` |
 | `EN25Q40` | 512 KB | 3.3V | 256 B | `1C 30 13` |
+| `EN25Q40A` | 512 KB | 3.3V | 256 B | `1C 30 13` |
 | `EN25Q64` | 8 MB | 3.3V | 256 B | `1C 30 17` |
 | `EN25Q80A` | 1 MB | 3.3V | 256 B | `1C 30 14` |
+| `EN25Q80B` | 1 MB | 3.3V | 256 B | `1C 30 14` |
 | `EN25Q128` | 16 MB | 3.3V | 256 B | `1C 30 18` |
+| `EN25Q256` | 32 MB | 3.3V | 256 B | `1C 70 19` |
+| `EN25QA32B` | 4 MB | 3.3V | 256 B | `1C 60 16` |
+| `EN25QA64A` | 8 MB | 3.3V | 256 B | `1C 60 17` |
+| `EN25QA128A` | 16 MB | 3.3V | 256 B | `1C 60 18` |
+| `EN25QE16A` | 2 MB | 3.3V | 256 B | `1C 41 15` |
+| `EN25QE32A` | 4 MB | 3.3V | 256 B | `1C 41 16` |
 | `EN25QH16` | 2 MB | 3.3V | 256 B | `1C 70 15` |
 | `EN25QH32` | 4 MB | 3.3V | 256 B | `1C 70 16` |
+| `EN25QH32B` | 4 MB | 3.3V | 256 B | `1C 70 16` |
 | `EN25QH64` | 8 MB | 3.3V | 256 B | `1C 70 17` |
+| `EN25QH64A` | 8 MB | 3.3V | 256 B | `1C 70 17` |
 | `EN25QH128` | 16 MB | 3.3V | 256 B | `1C 70 18` |
+| `EN25QH128A` | 16 MB | 3.3V | 256 B | `1C 70 18` |
 | `EN25QH256` | 32 MB | 3.3V | 256 B | `1C 70 19` |
+| `EN25QW16A` | 2 MB | 3.3V | 256 B | `1C 61 15` |
+| `EN25QW32A` | 4 MB | 3.3V | 256 B | `1C 61 16` |
+| `EN25QX64A` | 8 MB | 3.3V | 256 B | `1C 71 17` |
+| `EN25QX128A` | 16 MB | 3.3V | 256 B | `1C 71 18` |
+| `EN25QX256A` | 32 MB | 3.3V | 256 B | `1C 71 19` |
+| `EN25QY256A` | 32 MB | 3.3V | 256 B | `1C 73 19` |
+| `EN25S10A_18` | 128 KB | 1.8V | 256 B | `1C 38 11` |
+| `EN25S16B_18` | 2 MB | 1.8V | 256 B | `1C 38 15` |
+| `EN25S20A_18` | 256 KB | 1.8V | 256 B | `1C 38 12` |
+| `EN25S40A_18` | 512 KB | 1.8V | 256 B | `1C 38 13` |
+| `EN25S40_1.8V` | 512 KB | 1.8V | 256 B | `1C 38 13` |
+| `EN25S64A_18` | 8 MB | 1.8V | 256 B | `1C 38 17` |
+| `EN25S80B_18` | 1 MB | 1.8V | 256 B | `1C 38 14` |
+| `EN25SE16A_18` | 2 MB | 1.8V | 256 B | `1C 48 15` |
+| `EN25SE32A_18` | 4 MB | 1.8V | 256 B | `1C 48 16` |
+| `EN25SX64A_18` | 8 MB | 1.8V | 256 B | `1C 78 17` |
+| `EN25SX128A_18` | 16 MB | 1.8V | 256 B | `1C 78 18` |
+| `EN25SX256A_18` | 32 MB | 1.8V | 256 B | `1C 78 19` |
 | `EN25T16` | 2 MB | 3.3V | 256 B | `1C 51 15` |
 | `EN25T80` | 1 MB | 3.3V | 256 B | `1C 51 14` |
+
+## ESMT
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `F25L016` | 2 MB | 3.3V | 256 B | `8C 21 15` |
+| `F25L16QA` | 2 MB | 3.3V | 256 B | `8C 41 15` |
+| `F25L032` | 4 MB | 3.3V | 256 B | `8C 21 16` |
+| `F25L32PA` | 4 MB | 3.3V | 256 B | `8C 20 16` |
+| `F25L32QA` | 4 MB | 3.3V | 256 B | `8C 41 16` |
+| `F25L064` | 8 MB | 3.3V | 256 B | `8C 21 17` |
+| `F25L64QA` | 8 MB | 3.3V | 256 B | `8C 41 17` |
 
 ## EXCELSEMI
 
@@ -313,11 +406,18 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
+| `FM25M4AA_18` | 16 MB | 1.8V | 256 B | `F8 42 18` |
+| `FM25M04A_18` | 512 KB | 1.8V | 256 B | `F8 42 13` |
+| `FM25M08A_18` | 1 MB | 1.8V | 256 B | `F8 42 14` |
+| `FM25M16A_18` | 2 MB | 1.8V | 256 B | `F8 42 15` |
+| `FM25M32A_18` | 4 MB | 1.8V | 256 B | `F8 42 16` |
+| `FM25M64A_18` | 8 MB | 1.8V | 256 B | `F8 42 17` |
 | `FM25Q08A` | 1 MB | 3.3V | 256 B | `F8 32 14` |
 | `FM25Q16A` | 2 MB | 3.3V | 256 B | `F8 32 15` |
 | `FM25Q16B` | 2 MB | 3.3V | 256 B | `F8 32 15` |
 | `FM25Q32A` | 4 MB | 3.3V | 256 B | `F8 32 16` |
 | `FM25Q64A` | 8 MB | 3.3V | 256 B | `F8 32 17` |
+| `FM25Q128A` | 16 MB | 3.3V | 256 B | `F8 32 18` |
 
 ## FREMONT
 
@@ -330,9 +430,13 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
 | `FM25F01B` | 128 KB | 3.3V | 256 B | `A1 31 11` |
+| `FM25F02A` | 256 KB | 3.3V | 256 B | `A1 31 12` |
+| `FM25F04A` | 512 KB | 3.3V | 256 B | `A1 31 13` |
 | `FM25F0005` | 64 KB | 3.3V | 256 B | `A1 31 10` |
+| `FM25F005` | 64 KB | 3.3V | 256 B | `A1 31 10` |
 | `FM25Q02` | 256 KB | 3.3V | 256 B | `A1 40 12` |
 | `FM25Q04` | 512 KB | 3.3V | 256 B | `A1 40 13` |
+| `FM25Q04A` | 512 KB | 3.3V | 256 B | `A1 40 13` |
 | `FM25Q08` | 1 MB | 3.3V | 256 B | `A1 40 14` |
 | `FM25Q08A` | 1 MB | 3.3V | 256 B | `A1 40 14` |
 | `FM25Q16` | 2 MB | 3.3V | 256 B | `A1 40 15` |
@@ -346,6 +450,9 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `FM25W04` | 512 KB | 1.8V | 256 B | `A1 28 13` |
 | `FM25W16` | 2 MB | 1.8V | 256 B | `A1 28 15` |
 | `FM25W32` | 4 MB | 1.8V | 256 B | `A1 28 16` |
+| `FM25W64` | 8 MB | 3.3V | 256 B | `A1 28 17` |
+| `FM25W128` | 16 MB | 3.3V | 256 B | `A1 28 18` |
+| `FS25Q32` | 4 MB | 3.3V | 256 B | `A1 40 16` |
 
 ## GENERALPLUS
 
@@ -354,12 +461,28 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `GPR25L005E` | 64 KB | 3.3V | 256 B | `C2 20 10` |
 | `GPR25L020B` | 256 KB | 3.3V | 256 B | `C2 20 12` |
 | `GPR25L161B` | 256 KB | 3.3V | 256 B | `C2 20 15` |
+| `GPR25L3203F` | 4 MB | 3.3V | 256 B | `C2 20 16` |
 
 ## GENITOP
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
 | `GT25Q80A` | 1 MB | 3.3V | 256 B | `E0 40 14` |
+
+## GIANTEC
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `GT25D05C` | 64 KB | 3.3V | 256 B | `C4 40 10` |
+| `GT25D05E` | 64 KB | 3.3V | 256 B | `C4 60 10` |
+| `GT25D10C` | 128 KB | 3.3V | 256 B | `C4 40 11` |
+| `GT25D10E` | 128 KB | 3.3V | 256 B | `C4 60 11` |
+| `GT25D20C` | 256 KB | 3.3V | 256 B | `C4 40 12` |
+| `GT25D20E` | 256 KB | 3.3V | 256 B | `C4 60 12` |
+| `GT25Q16A` | 2 MB | 3.3V | 256 B | `C4 60 15` |
+| `GT25Q32A-H` | 4 MB | 3.3V | 256 B | `C4 60 16` |
+| `GT25Q40C` | 512 KB | 3.3V | 256 B | `C4 40 13` |
+| `GT25Q64A-S` | 8 MB | 3.3V | 256 B | `C4 60 17` |
 
 ## GIGADEVICE
 
@@ -369,13 +492,16 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `GD25B16E` | 2 MB | 3.3V | 256 B | `C8 40 15` |
 | `GD25B32C` | 4 MB | 3.3V | 256 B | `C8 40 16` |
 | `GD25B32E` | 4 MB | 3.3V | 256 B | `C8 40 16` |
+| `GD25B64B` | 8 MB | 3.3V | 256 B | `C8 40 17` |
 | `GD25B64C` | 8 MB | 3.3V | 256 B | `C8 40 17` |
 | `GD25B64E` | 8 MB | 3.3V | 256 B | `C8 40 17` |
 | `GD25B127D` | 16 MB | 3.3V | 256 B | `C8 40 18` |
+| `GD25B128C` | 16 MB | 3.3V | 256 B | `C8 40 18` |
 | `GD25B128E` | 16 MB | 3.3V | 256 B | `C8 40 18` |
 | `GD25B256D` | 32 MB | 3.3V | 256 B | `C8 40 19` |
 | `GD25B256E` | 32 MB | 3.3V | 256 B | `C8 40 19` |
 | `GD25B257D` | 32 MB | 3.3V | 256 B | `C8 40 19` |
+| `GD25B512ME` | 64 MB | 3.3V | 256 B | `C8 47 1A` |
 | `GD25D05C` | 64 KB | 3.3V | 256 B | `C8 40 10` |
 | `GD25D10C` | 128 KB | 3.3V | 256 B | `C8 40 11` |
 | `GD25D20C` | 256 KB | 3.3V | 256 B | `C8 40 12` |
@@ -388,10 +514,12 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `GD25LB16E` | 2 MB | 1.8V | 256 B | `C8 60 15` |
 | `GD25LB32D` | 4 MB | 1.8V | 256 B | `C8 60 16` |
 | `GD25LB32E` | 4 MB | 1.8V | 256 B | `C8 60 16` |
+| `GD25LB64C_1.8V` | 8 MB | 1.8V | 256 B | `C8 60 17` |
 | `GD25LB64D` | 8 MB | 1.8V | 256 B | `C8 60 17` |
 | `GD25LB64E` | 8 MB | 1.8V | 256 B | `C8 60 17` |
 | `GD25LB128D` | 16 MB | 1.8V | 256 B | `C8 60 18` |
 | `GD25LB128E` | 16 MB | 1.8V | 256 B | `C8 60 18` |
+| `GD25LB512ME_18` | 64 MB | 1.8V | 256 B | `C8 67 1A` |
 | `GD25LD05C` | 64 KB | 1.8V | 256 B | `C8 60 10` |
 | `GD25LD10C` | 128 KB | 1.8V | 256 B | `C8 60 11` |
 | `GD25LD20C` | 256 KB | 1.8V | 256 B | `C8 60 12` |
@@ -424,6 +552,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `GD25LQ32D` | 4 MB | 1.8V | 256 B | `C8 60 16` |
 | `GD25LQ32E` | 4 MB | 1.8V | 256 B | `C8 60 16` |
 | `GD25LQ40C` | 512 KB | 1.8V | 256 B | `C8 60 13` |
+| `GD25LQ064C_1.8V` | 8 MB | 1.8V | 256 B | `C8 60 17` |
 | `GD25LQ64D` | 8 MB | 1.8V | 256 B | `C8 60 17` |
 | `GD25LQ64E` | 8 MB | 1.8V | 256 B | `C8 60 17` |
 | `GD25LQ80C` | 1 MB | 1.8V | 256 B | `C8 60 14` |
@@ -432,21 +561,29 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `GD25LQ128C` | 16 MB | 1.8V | 256 B | `C8 60 18` |
 | `GD25LQ128D` | 16 MB | 1.8V | 256 B | `C8 60 18` |
 | `GD25LQ128E` | 16 MB | 1.8V | 256 B | `C8 60 18` |
+| `GD25LQ128_18` | 16 MB | 1.8V | 256 B | `C8 60 18` |
 | `GD25LQ256C` | 32 MB | 1.8V | 256 B | `C8 60 19` |
+| `GD25LQ256D_18` | 32 MB | 1.8V | 256 B | `C8 60 19` |
+| `GD25LR512MF_18` | 64 MB | 1.8V | 256 B | `C8 60 1A` |
+| `GD25LT256E_18` | 32 MB | 1.8V | 256 B | `C8 66 19` |
+| `GD25LT512ME_18` | 64 MB | 1.8V | 256 B | `C8 66 1A` |
 | `GD25Q10` | 128 KB | 3.3V | 256 B | `C8 40 11` |
 | `GD25Q16` | 2 MB | 3.3V | 256 B | `C8 40 15` |
 | `GD25Q16B` | 2 MB | 3.3V | 256 B | `C8 40 15` |
 | `GD25Q16C` | 2 MB | 3.3V | 256 B | `C8 40 15` |
 | `GD25Q16E` | 2 MB | 3.3V | 256 B | `C8 40 15` |
 | `GD25Q20` | 256 KB | 3.3V | 256 B | `C8 40 12` |
+| `GD25Q20C` | 256 KB | 3.3V | 256 B | `C8 40 12` |
 | `GD25Q32` | 4 MB | 3.3V | 256 B | `C8 40 16` |
 | `GD25Q32B` | 4 MB | 3.3V | 256 B | `C8 40 16` |
 | `GD25Q32C` | 4 MB | 3.3V | 256 B | `C8 40 16` |
 | `GD25Q32E` | 4 MB | 3.3V | 256 B | `C8 40 16` |
 | `GD25Q40` | 512 KB | 3.3V | 256 B | `C8 40 13` |
+| `GD25Q40C` | 512 KB | 3.3V | 256 B | `C8 40 13` |
 | `GD25Q64` | 8 MB | 3.3V | 256 B | `C8 40 17` |
 | `GD25Q64B` | 8 MB | 3.3V | 256 B | `C8 40 17` |
 | `GD25Q64C` | 8 MB | 3.3V | 256 B | `C8 40 17` |
+| `GD25Q64CSIG` | 8 MB | 3.3V | 256 B | `C8 40 17` |
 | `GD25Q64E` | 8 MB | 3.3V | 256 B | `C8 40 17` |
 | `GD25Q80` | 1 MB | 3.3V | 256 B | `C8 40 14` |
 | `GD25Q80B` | 1 MB | 3.3V | 256 B | `C8 40 14` |
@@ -455,7 +592,9 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `GD25Q127C` | 16 MB | 3.3V | 256 B | `C8 40 18` |
 | `GD25Q128B` | 16 MB | 3.3V | 256 B | `C8 40 18` |
 | `GD25Q128C` | 16 MB | 3.3V | 256 B | `C8 40 18` |
+| `GD25Q128CSIG` | 16 MB | 3.3V | 256 B | `C8 40 18` |
 | `GD25Q128E` | 16 MB | 3.3V | 256 B | `C8 40 18` |
+| `GD25Q256CSIG` | 32 MB | 3.3V | 256 B | `C8 40 19` |
 | `GD25Q512` | 64 KB | 3.3V | 256 B | `C8 40 10` |
 | `GD25VE16C` | 2 MB | 3.3V | 256 B | `C8 42 15` |
 | `GD25VE20C` | 256 KB | 3.3V | 256 B | `C8 64 12` |
@@ -463,21 +602,28 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `GD25VE64C` | 8 MB | 3.3V | 256 B | `C8 42 17` |
 | `GD25VQ16C` | 2 MB | 3.3V | 256 B | `C8 42 15` |
 | `GD25VQ20C` | 256 KB | 3.3V | 256 B | `C8 42 12` |
+| `GD25VQ21B` | 256 KB | 3.3V | 256 B | `C8 42 12` |
 | `GD25VQ32C` | 4 MB | 3.3V | 256 B | `C8 42 16` |
 | `GD25VQ40C` | 512 KB | 3.3V | 256 B | `C8 42 13` |
 | `GD25VQ64C` | 8 MB | 3.3V | 256 B | `C8 42 17` |
 | `GD25VQ80C` | 1 MB | 3.3V | 256 B | `C8 42 14` |
 | `GD25VQ128C` | 16 MB | 3.3V | 256 B | `C8 42 18` |
+| `GD25WB256E` | 32 MB | 3.3V | 256 B | `C8 65 19` |
 | `GD25WD05C` | 64 KB | 3.3V | 256 B | `C8 64 10` |
 | `GD25WD10C` | 128 KB | 3.3V | 256 B | `C8 64 11` |
 | `GD25WD20C` | 256 KB | 3.3V | 256 B | `C8 42 12` |
+| `GD25WD20E` | 256 KB | 3.3V | 256 B | `C8 64 12` |
 | `GD25WD40C` | 512 KB | 3.3V | 256 B | `C8 42 13` |
+| `GD25WD40E` | 512 KB | 3.3V | 256 B | `C8 64 13` |
 | `GD25WD80C` | 1 MB | 3.3V | 256 B | `C8 64 14` |
 | `GD25WE40C` | 512 KB | 3.3V | 256 B | `C8 64 13` |
 | `GD25WQ16E` | 2 MB | 3.3V | 256 B | `C8 65 15` |
+| `GD25WQ20E` | 256 KB | 3.3V | 256 B | `C8 65 12` |
 | `GD25WQ32E` | 4 MB | 3.3V | 256 B | `C8 65 16` |
+| `GD25WQ40E` | 512 KB | 3.3V | 256 B | `C8 65 13` |
 | `GD25WQ64E` | 8 MB | 3.3V | 256 B | `C8 65 17` |
 | `GD25WQ80C` | 1 MB | 3.3V | 256 B | `C8 65 14` |
+| `GD25WQ80E` | 1 MB | 3.3V | 256 B | `C8 65 14` |
 | `GD25WQ128E` | 16 MB | 3.3V | 256 B | `C8 65 18` |
 | `MD25D16` | 2 MB | 3.3V | 256 B | `51 40 15` |
 | `MD25D20` | 256 KB | 3.3V | 256 B | `51 40 12` |
@@ -516,10 +662,33 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
+| `IS25LP016D` | 2 MB | 3.3V | 256 B | `9D 60 15` |
+| `IS25LP032D` | 4 MB | 3.3V | 256 B | `9D 60 16` |
+| `IS25LP040E` | 512 KB | 3.3V | 256 B | `9D 40 13` |
 | `IS25LP064A` | 8 MB | 3.3V | 256 B | `9D 60 17` |
 | `IS25LP064D` | 8 MB | 3.3V | 256 B | `9D 60 17` |
+| `IS25LP080D` | 1 MB | 3.3V | 256 B | `9D 60 14` |
+| `IS25LP128F` | 16 MB | 3.3V | 256 B | `9D 60 18` |
+| `IS25LP256D` | 32 MB | 3.3V | 256 B | `9D 60 19` |
+| `IS25LP512D` | 64 MB | 3.3V | 256 B | `9D 60 1A` |
+| `IS25LQ010` | 128 KB | 3.3V | 256 B | `9D 40 11` |
+| `IS25LQ020` | 256 KB | 3.3V | 256 B | `9D 40 12` |
 | `IS25WJ064F` | 8 MB | 1.8V | 256 B | `9D 71 17` |
+| `IS25WP010E_18` | 128 KB | 1.8V | 256 B | `9D 70 11` |
+| `IS25WP016D_18` | 2 MB | 1.8V | 256 B | `9D 70 15` |
+| `IS25WP020D_1.8V` | 256 KB | 1.8V | 256 B | `9D 70 12` |
+| `IS25WP020E_18` | 256 KB | 1.8V | 256 B | `9D 70 12` |
+| `IS25WP032D_18` | 4 MB | 1.8V | 256 B | `9D 70 16` |
+| `IS25WP040D_1.8V` | 512 KB | 1.8V | 256 B | `9D 70 13` |
 | `IS25WP064D` | 8 MB | 1.8V | 256 B | `9D 70 17` |
+| `IS25WP080D_1.8V` | 1 MB | 1.8V | 256 B | `9D 70 14` |
+| `IS25WP128F_18` | 16 MB | 1.8V | 256 B | `9D 70 18` |
+| `IS25WP256D_18` | 32 MB | 1.8V | 256 B | `9D 70 19` |
+| `IS25WP512D_18` | 64 MB | 1.8V | 256 B | `9D 70 1A` |
+| `IS25WP512E_18` | 64 KB | 1.8V | 256 B | `9D 70 10` |
+| `IS25WQ020_18` | 256 KB | 1.8V | 256 B | `9D 11 52` |
+| `IS25WQ040_18` | 512 KB | 1.8V | 256 B | `9D 12 53` |
+| `IS25WQ080_18` | 1 MB | 1.8V | 256 B | `9D 13 54` |
 
 ## KHIC
 
@@ -539,14 +708,30 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
+| `M25P016` | 2 MB | 3.3V | 256 B | `20 20 15` |
+| `M25P128` | 16 MB | 3.3V | 256 B | `20 20 18` |
 | `MT25QL02GC` | 256 MB | 3.3V | 256 B | `20 BA 22` |
+| `MT25QL64AB` | 8 MB | 3.3V | 256 B | `20 BA 17` |
 | `MT25QL128AB` | 16 MB | 3.3V | 256 B | `20 BA 18` |
 | `MT25QL256A` | 32 MB | 3.3V | 256 B | `20 BA 19` |
+| `MT25QL256AB` | 32 MB | 3.3V | 256 B | `20 BA 19` |
 | `MT25QL512A` | 64 MB | 3.3V | 256 B | `20 BA 20` |
+| `MT25QL512AB` | 64 MB | 3.3V | 256 B | `20 BA 20` |
+| `MT25QU64AB_18` | 8 MB | 1.8V | 256 B | `20 BB 17` |
+| `MT25QU128AB_18` | 16 MB | 1.8V | 256 B | `20 BB 18` |
+| `MT25QU256` | 32 MB | 1.8V | 256 B | `20 BB 19` |
+| `MT25QU256AB_18` | 32 MB | 1.8V | 256 B | `20 BB 19` |
+| `MT25QU512AB_18` | 64 MB | 1.8V | 256 B | `20 BB 20` |
 | `N25Q00AA13G` | 128 MB | 3.3V | 256 B | `20 BA 21` |
+| `N25Q016A11E_18` | 2 MB | 1.8V | 256 B | `20 BB 15` |
 | `N25Q032A` | 4 MB | 3.3V | 256 B | `20 BA 16` |
+| `N25Q032A_18` | 4 MB | 1.8V | 256 B | `20 BB 16` |
 | `N25Q064A` | 8 MB | 3.3V | 256 B | `20 BA 17` |
-| `N25Q256A11` | 32 MB | 3.3V | 256 B | `20 BB 19` |
+| `N25Q064A_18` | 8 MB | 1.8V | 256 B | `20 BB 17` |
+| `N25Q128A` | 16 MB | 3.3V | 256 B | `20 BA 18` |
+| `N25Q128A_18` | 16 MB | 1.8V | 256 B | `20 BB 18` |
+| `N25Q256A` | 32 MB | 3.3V | 256 B | `20 BA 19` |
+| `N25Q256A11` | 32 MB | 1.8V | 256 B | `20 BB 19` |
 | `N25Q256A13` | 32 MB | 3.3V | 256 B | `20 BA 19` |
 | `N25Q512A83` | 64 MB | 3.3V | 256 B | `20 BA 20` |
 | `N25W256A11` | 32 MB | 3.3V | 256 B | `2C CB 19` |
@@ -570,6 +755,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25L512` | 64 KB | 3.3V | 256 B | `C2 20 10` |
 | `MX25L512A` | 64 KB | 3.3V | 256 B | `C2 20 10` |
 | `MX25L512C` | 64 KB | 3.3V | 256 B | `C2 20 10` |
+| `MX25L512E` | 64 KB | 3.3V | 256 B | `C2 20 10` |
 | `MX25L1005` | 128 KB | 3.3V | 256 B | `C2 20 11` |
 | `MX25L1005A` | 128 KB | 3.3V | 256 B | `C2 20 11` |
 | `MX25L1005C` | 128 KB | 3.3V | 256 B | `C2 20 11` |
@@ -587,6 +773,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25L1635E` | 2 MB | 3.3V | 256 B | `C2 25 15` |
 | `MX25L1636D` | 2 MB | 3.3V | 256 B | `C2 24 15` |
 | `MX25L1636E` | 2 MB | 3.3V | 256 B | `C2 25 15` |
+| `MX25L1655D` | 2 MB | 3.3V | 256 B | `C2 26 15` |
 | `MX25L1673E` | 2 MB | 3.3V | 256 B | `C2 24 15` |
 | `MX25L1675E` | 2 MB | 3.3V | 256 B | `C2 24 15` |
 | `MX25L2005` | 256 KB | 3.3V | 256 B | `C2 20 12` |
@@ -606,6 +793,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25L3236D` | 4 MB | 3.3V | 256 B | `C2 5E 16` |
 | `MX25L3237D` | 4 MB | 3.3V | 256 B | `C2 5E 16` |
 | `MX25L3239E` | 4 MB | 3.3V | 256 B | `C2 25 36` |
+| `MX25L3255D` | 4 MB | 3.3V | 256 B | `C2 9E 16` |
 | `MX25L3273E` | 4 MB | 3.3V | 256 B | `C2 20 16` |
 | `MX25L3273F` | 4 MB | 3.3V | 256 B | `C2 20 16` |
 | `MX25L3275E` | 4 MB | 3.3V | 256 B | `C2 20 16` |
@@ -623,13 +811,16 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25L6433F` | 8 MB | 3.3V | 256 B | `C2 20 17` |
 | `MX25L6435E` | 8 MB | 3.3V | 256 B | `C2 20 17` |
 | `MX25L6436E` | 8 MB | 3.3V | 256 B | `C2 20 17` |
+| `MX25L6436F` | 8 MB | 3.3V | 256 B | `C2 20 17` |
 | `MX25L6439E` | 8 MB | 3.3V | 256 B | `C2 25 37` |
 | `MX25L6445E` | 8 MB | 3.3V | 256 B | `C2 20 17` |
+| `MX25L6455E` | 8 MB | 3.3V | 256 B | `C2 26 17` |
 | `MX25L6465E` | 8 MB | 3.3V | 256 B | `C2 20 17` |
 | `MX25L6473E` | 8 MB | 3.3V | 256 B | `C2 20 17` |
 | `MX25L6473F` | 8 MB | 3.3V | 256 B | `C2 20 17` |
 | `MX25L6475E` | 8 MB | 3.3V | 256 B | `C2 20 17` |
 | `MX25L8005` | 1 MB | 3.3V | 256 B | `C2 20 14` |
+| `MX25L8005M` | 1 MB | 3.3V | 256 B | `C2 20 14` |
 | `MX25L8006E` | 1 MB | 3.3V | 256 B | `C2 20 14` |
 | `MX25L8008E` | 1 MB | 3.3V | 256 B | `C2 20 14` |
 | `MX25L8035E` | 1 MB | 3.3V | 256 B | `C2 20 14` |
@@ -646,6 +837,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25L12845F` | 16 MB | 3.3V | 256 B | `C2 20 18` |
 | `MX25L12845G` | 16 MB | 3.3V | 256 B | `C2 20 18` |
 | `MX25L12850F` | 16 MB | 3.3V | 256 B | `C2 20 18` |
+| `MX25L12855E` | 16 MB | 3.3V | 256 B | `C2 26 18` |
 | `MX25L12865E` | 16 MB | 3.3V | 256 B | `C2 20 18` |
 | `MX25L12865F` | 16 MB | 3.3V | 256 B | `C2 20 18` |
 | `MX25L12872F` | 16 MB | 3.3V | 256 B | `C2 20 18` |
@@ -658,6 +850,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25L25635F` | 32 MB | 3.3V | 256 B | `C2 20 19` |
 | `MX25L25639F` | 32 MB | 3.3V | 256 B | `C2 20 19` |
 | `MX25L25645G` | 32 MB | 3.3V | 256 B | `C2 20 19` |
+| `MX25L25655E` | 32 MB | 3.3V | 256 B | `C2 26 19` |
 | `MX25L25672F` | 32 MB | 3.3V | 256 B | `C2 20 19` |
 | `MX25L25673G` | 32 MB | 3.3V | 256 B | `C2 20 19` |
 | `MX25L25735E` | 32 MB | 3.3V | 256 B | `C2 20 19` |
@@ -692,6 +885,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25U4032E` | 512 KB | 1.8V | 256 B | `C2 25 33` |
 | `MX25U4033E` | 512 KB | 1.8V | 256 B | `C2 25 33` |
 | `MX25U4035` | 512 KB | 1.8V | 256 B | `C2 25 33` |
+| `MX25U4035F_18` | 512 KB | 1.8V | 256 B | `C2 25 33` |
 | `MX25U5121E` | 64 KB | 1.8V | 256 B | `C2 25 30` |
 | `MX25U6432F` | 8 MB | 1.8V | 256 B | `C2 25 37` |
 | `MX25U6433F` | 8 MB | 1.8V | 256 B | `C2 25 37` |
@@ -716,6 +910,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `MX25U25673G` | 32 MB | 1.8V | 256 B | `C2 25 39` |
 | `MX25U51245G` | 64 MB | 1.8V | 256 B | `C2 25 3A` |
 | `MX25U51245G 54` | 64 MB | 1.8V | 256 B | `C2 95 3A` |
+| `MX25U80356_18` | 1 MB | 1.8V | 256 B | `C2 25 34` |
 | `MX25UM25345G` | 32 MB | 1.8V | 256 B | `C2 83 39` |
 | `MX25UM25645G` | 32 MB | 1.8V | 256 B | `C2 80 39` |
 | `MX25UM51245G` | 64 MB | 1.8V | 256 B | `C2 80 3A` |
@@ -800,18 +995,32 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `M25P40` | 512 KB | 3.3V | 256 B | `20 20 13` |
 | `M25P64` | 8 MB | 3.3V | 256 B | `20 20 17` |
 | `M25P80` | 1 MB | 3.3V | 256 B | `20 20 14` |
+| `M25P128_ST25P28` | 16 MB | 3.3V | 256 B | `20 20 18` |
 | `M25P128_ST25P28V` | 16 MB | 3.3V | 256 B | `20 20 18` |
 | `M25PE10` | 128 KB | 3.3V | 256 B | `20 80 11` |
 | `M25PE16` | 2 MB | 3.3V | 256 B | `20 80 15` |
 | `M25PE20` | 256 KB | 3.3V | 256 B | `20 80 12` |
 | `M25PE40` | 512 KB | 3.3V | 256 B | `20 80 13` |
 | `M25PE80` | 1 MB | 3.3V | 256 B | `20 80 14` |
+| `M45PE16` | 2 MB | 3.3V | 256 B | `20 40 15` |
+
+## ONSEMI
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `LE25U20AMB` | 256 KB | 3.3V | 256 B | `62 06 12` |
+| `LE25U40CMC` | 512 KB | 3.3V | 256 B | `62 06 13` |
 
 ## PARAGON
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
 | `PN25F04A` | 512 KB | 3.3V | 256 B | `E0 40 13` |
+| `PN25F08` | 1 MB | 3.3V | 256 B | `E0 40 14` |
+| `PN25F16` | 2 MB | 3.3V | 256 B | `E0 40 15` |
+| `PN25F32` | 4 MB | 3.3V | 256 B | `E0 40 16` |
+| `PN25F64` | 8 MB | 3.3V | 256 B | `E0 40 17` |
+| `PN25F128` | 16 MB | 3.3V | 256 B | `E0 40 18` |
 
 ## PCT
 
@@ -821,15 +1030,27 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `PCT25VF010A` | 128 KB | 3.3V | 256 B | `BF 49 00` |
 | `PCT25VF016B` | 2 MB | 3.3V | 256 B | `BF 25 41` |
 | `PCT25VF020A` | 256 KB | 3.3V | 256 B | `BF 43 00` |
+| `PCT25VF020B` | 256 KB | 3.3V | 256 B | `BF 25 8C` |
 | `PCT25VF032B` | 4 MB | 3.3V | 256 B | `BF 25 4A` |
 | `PCT25VF040A` | 512 KB | 3.3V | 256 B | `BF 44 00` |
 | `PCT25VF040B` | 512 KB | 3.3V | 256 B | `BF 25 8D` |
+| `PCT25VF064C` | 8 MB | 3.3V | 256 B | `BF 25 4B` |
 | `PCT25VF080B` | 1 MB | 3.3V | 256 B | `BF 25 8E` |
+| `PCT26VF016` | 2 MB | 3.3V | 256 B | `BF 26 01` |
+| `PCT26VF032` | 4 MB | 3.3V | 256 B | `BF 26 02` |
 
 ## PFLASH
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
+| `Pm25LQ010B` | 128 KB | 3.3V | 256 B | `7F 9D 21` |
+| `PM25LQ016` | 2 MB | 3.3V | 256 B | `7F 9D 45` |
+| `Pm25LQ020B` | 256 KB | 3.3V | 256 B | `7F 9D 42` |
+| `PM25LQ032` | 4 MB | 3.3V | 256 B | `7F 9D 46` |
+| `Pm25LQ040B` | 512 KB | 3.3V | 256 B | `7F 9D 7E` |
+| `PM25LQ064` | 8 MB | 3.3V | 256 B | `7F 9D 47` |
+| `PM25LQ128` | 16 MB | 3.3V | 256 B | `7F 9D 48` |
+| `Pm25LQ512B` | 64 KB | 3.3V | 256 B | `7F 9D 20` |
 | `Pm25LV010` | 128 KB | 3.3V | 256 B | `7F 9D 7C` |
 | `Pm25LV020` | 256 KB | 3.3V | 256 B | `7F 9D 22` |
 | `Pm25W020` | 256 KB | 3.3V | 256 B | `7F 9D 7D` |
@@ -876,6 +1097,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `P25Q11H` | 128 KB | 3.3V | 256 B | `85 40 11` |
 | `P25Q11L` | 128 KB | 1.8V | 256 B | `85 40 11` |
 | `P25Q11U` | 128 KB | 3.3V | 256 B | `85 40 11` |
+| `P25Q16H` | 2 MB | 3.3V | 256 B | `85 60 15` |
 | `P25Q16L` | 2 MB | 1.8V | 256 B | `85 60 15` |
 | `P25Q16SL` | 2 MB | 1.8V | 256 B | `85 60 15` |
 | `P25Q16SU` | 2 MB | 3.3V | 256 B | `85 60 15` |
@@ -886,6 +1108,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `P25Q21H` | 256 KB | 3.3V | 256 B | `85 40 12` |
 | `P25Q21L` | 256 KB | 1.8V | 256 B | `85 40 12` |
 | `P25Q21U` | 256 KB | 3.3V | 256 B | `85 40 12` |
+| `P25Q32H` | 4 MB | 3.3V | 256 B | `85 60 16` |
 | `P25Q32L` | 4 MB | 1.8V | 256 B | `85 60 16` |
 | `P25Q32SL` | 4 MB | 1.8V | 256 B | `85 60 16` |
 | `P25Q32SU` | 4 MB | 3.3V | 256 B | `85 60 16` |
@@ -896,6 +1119,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `P25Q40SL` | 512 KB | 1.8V | 256 B | `85 60 13` |
 | `P25Q40SU` | 512 KB | 3.3V | 256 B | `85 60 13` |
 | `P25Q40U` | 512 KB | 3.3V | 256 B | `85 60 13` |
+| `P25Q64H` | 8 MB | 3.3V | 256 B | `85 60 17` |
 | `P25Q64L` | 8 MB | 1.8V | 256 B | `85 60 17` |
 | `P25Q64SN` | 8 MB | 1.8V | 256 B | `85 60 17` |
 | `P25Q64U` | 8 MB | 3.3V | 256 B | `85 60 17` |
@@ -903,6 +1127,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `P25Q80L` | 1 MB | 1.8V | 256 B | `85 60 14` |
 | `P25Q80SH` | 1 MB | 3.3V | 256 B | `85 60 14` |
 | `P25Q80U` | 1 MB | 3.3V | 256 B | `85 60 14` |
+| `P25Q128H` | 16 MB | 3.3V | 256 B | `85 60 18` |
 | `P25Q128L` | 16 MB | 1.8V | 256 B | `85 60 18` |
 | `P25Q128SN` | 16 MB | 1.8V | 256 B | `85 66 18` |
 | `P25Q128U` | 16 MB | 3.3V | 256 B | `85 60 18` |
@@ -924,7 +1149,9 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `PY25Q64H` | 8 MB | 3.3V | 256 B | `85 60 17` |
 | `PY25Q80H` | 1 MB | 3.3V | 256 B | `85 20 14` |
 | `PY25Q128H` | 16 MB | 3.3V | 256 B | `85 60 18` |
+| `PY25Q128HA` | 16 MB | 3.3V | 256 B | `85 20 18` |
 | `PY25Q256H` | 32 MB | 3.3V | 256 B | `85 60 19` |
+| `PY25Q256HB` | 32 MB | 3.3V | 256 B | `85 20 19` |
 | `PY25Q512HB` | 64 MB | 3.3V | 256 B | `85 20 1A` |
 | `PY25R256LC` | 32 MB | 1.8V | 256 B | `85 63 19` |
 
@@ -944,25 +1171,37 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
+| `FL016AIF` | 2 MB | 3.3V | 256 B | `01 02 14` |
+| `FL064AIF` | 8 MB | 3.3V | 256 B | `01 02 16` |
 | `S25FL001D` | 128 KB | 3.3V | 256 B | `01 02 10` |
 | `S25FL002D` | 256 KB | 3.3V | 256 B | `01 02 11` |
 | `S25FL004A` | 512 KB | 3.3V | 256 B | `01 02 12` |
 | `S25FL004D` | 512 KB | 3.3V | 256 B | `01 02 12` |
+| `S25FL004K` | 512 KB | 3.3V | 256 B | `EF 40 13` |
 | `S25FL008A` | 1 MB | 3.3V | 256 B | `01 02 13` |
 | `S25FL008D` | 1 MB | 3.3V | 256 B | `01 02 13` |
+| `S25FL008K` | 1 MB | 3.3V | 256 B | `EF 40 14` |
 | `S25FL016A` | 2 MB | 3.3V | 256 B | `01 02 14` |
+| `S25FL016K` | 2 MB | 3.3V | 256 B | `EF 40 15` |
+| `S25FL016P` | 2 MB | 3.3V | 256 B | `01 02 14` |
 | `S25FL032A` | 4 MB | 3.3V | 256 B | `01 02 15` |
+| `S25FL032K` | 4 MB | 3.3V | 256 B | `EF 40 16` |
 | `S25FL032P` | 4 MB | 3.3V | 256 B | `01 02 15` |
 | `S25FL040A` | 512 KB | 3.3V | 256 B | `01 02 12` |
 | `S25FL040A_BOT` | 512 KB | 3.3V | 256 B | `01 02 26` |
 | `S25FL040A_TOP` | 512 KB | 3.3V | 256 B | `01 02 25` |
 | `S25FL064A` | 8 MB | 3.3V | 256 B | `01 02 16` |
+| `S25FL064K` | 8 MB | 3.3V | 256 B | `EF 40 17` |
 | `S25FL064P` | 8 MB | 3.3V | 256 B | `01 02 16` |
 | `S25FL116K` | 2 MB | 3.3V | 256 B | `01 40 15` |
+| `S25FL128K` | 16 MB | 3.3V | 256 B | `EF 40 18` |
 | `S25FL128P` | 16 MB | 3.3V | 256 B | `01 20 18` |
 | `S25FL128S` | 16 MB | 3.3V | 256 B | `01 20 18` |
+| `S25FL129P` | 16 MB | 3.3V | 256 B | `01 20 18` |
 | `S25FL132K` | 4 MB | 3.3V | 256 B | `01 40 16` |
 | `S25FL164K` | 8 MB | 3.3V | 256 B | `01 40 17` |
+| `S25FL204K` | 512 KB | 3.3V | 256 B | `01 40 13` |
+| `S25FL208K` | 1 MB | 3.3V | 256 B | `01 40 14` |
 | `S25FL256S` | 32 MB | 3.3V | 256 B | `01 02 19` |
 | `S25FL512S` | 64 MB | 3.3V | 256 B | `01 02 20` |
 
@@ -1026,6 +1265,20 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `TS25L512A` | 64 KB | 3.3V | 256 B | `37 30 10` |
 | `ZP25L16P` | 2 MB | 3.3V | 256 B | `20 20 15` |
 
+## UCUNDATA
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `UC25HQ05` | 64 KB | 3.3V | 256 B | `B3 60 10` |
+| `UC25HQ10` | 128 KB | 3.3V | 256 B | `B3 60 11` |
+| `UC25HQ16` | 2 MB | 3.3V | 256 B | `B3 60 15` |
+| `UC25HQ20` | 256 KB | 3.3V | 256 B | `B3 60 12` |
+| `UC25HQ32` | 4 MB | 3.3V | 256 B | `B3 60 16` |
+| `UC25HQ40` | 512 KB | 3.3V | 256 B | `B3 60 13` |
+| `UC25HQ64` | 8 MB | 3.3V | 256 B | `B3 60 17` |
+| `UC25HQ80` | 1 MB | 3.3V | 256 B | `B3 60 14` |
+| `UC25IQ128` | 16 MB | 3.3V | 256 B | `B3 40 18` |
+
 ## WINBOND
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
@@ -1041,6 +1294,8 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `W25P64` | 8 MB | 3.3V | 256 B | `EF 20 17` |
 | `W25P80` | 1 MB | 3.3V | 256 B | `EF 20 14` |
 | `W25Q01JV` | 128 MB | 3.3V | 256 B | `EF 40 21` |
+| `W25Q05CL` | 64 KB | 3.3V | 256 B | `EF 40 10` |
+| `W25Q10CL` | 128 KB | 3.3V | 256 B | `EF 40 11` |
 | `W25Q10EW` | 128 KB | 1.8V | 256 B | `EF 60 11` |
 | `W25Q16` | 2 MB | 3.3V | 256 B | `EF 40 15` |
 | `W25Q16BV` | 2 MB | 3.3V | 128 B | `EF 40 15` |
@@ -1052,6 +1307,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `W25Q16JV` | 2 MB | 3.3V | 256 B | `EF 40 15` |
 | `W25Q16JW` | 2 MB | 1.8V | 256 B | `EF 60 15` |
 | `W25Q16V` | 2 MB | 3.3V | 256 B | `EF 40 15` |
+| `W25Q20BW_18` | 256 KB | 1.8V | 256 B | `EF 50 12` |
 | `W25Q20CL` | 256 KB | 3.3V | 256 B | `EF 40 12` |
 | `W25Q20EW` | 256 KB | 1.8V | 256 B | `EF 60 12` |
 | `W25Q32` | 4 MB | 3.3V | 256 B | `EF 40 16` |
@@ -1060,21 +1316,30 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `W25Q32FW` | 4 MB | 1.8V | 256 B | `EF 60 16` |
 | `W25Q32JV` | 4 MB | 3.3V | 256 B | `EF 40 16` |
 | `W25Q32JW` | 4 MB | 1.8V | 256 B | `EF 60 16` |
+| `W25Q32JW_18` | 4 MB | 1.8V | 256 B | `EF 80 16` |
 | `W25Q32V` | 4 MB | 3.3V | 256 B | `EF 40 16` |
 | `W25Q40BL` | 512 KB | 3.3V | 256 B | `EF 40 13` |
 | `W25Q40BV` | 512 KB | 3.3V | 256 B | `EF 40 13` |
+| `W25Q40BW_18` | 512 KB | 1.8V | 256 B | `EF 50 13` |
 | `W25Q40CL` | 512 KB | 3.3V | 256 B | `EF 40 13` |
 | `W25Q40EW` | 512 KB | 1.8V | 256 B | `EF 60 13` |
 | `W25Q64` | 8 MB | 3.3V | 256 B | `EF 40 17` |
 | `W25Q64BV` | 8 MB | 3.3V | 256 B | `EF 40 17` |
 | `W25Q64CV` | 8 MB | 3.3V | 256 B | `EF 40 17` |
+| `W25Q64DW_18` | 8 MB | 1.8V | 256 B | `EF 60 17` |
 | `W25Q64FV` | 8 MB | 3.3V | 256 B | `EF 40 17` |
 | `W25Q64FW` | 8 MB | 1.8V | 256 B | `EF 60 17` |
 | `W25Q64JV` | 8 MB | 3.3V | 256 B | `EF 40 17` |
+| `W25Q64JV-IM-JM` | 8 MB | 3.3V | 256 B | `EF 70 17` |
+| `W25Q64JV-IQ-JQ` | 8 MB | 3.3V | 256 B | `EF 40 17` |
 | `W25Q64JW` | 8 MB | 1.8V | 256 B | `EF 60 17` |
+| `W25Q64JW-IM_1.8` | 8 MB | 1.8V | 256 B | `EF 80 17` |
+| `W25Q64JW-IQ_1.8` | 8 MB | 1.8V | 256 B | `EF 60 17` |
+| `W25Q80` | 1 MB | 1.8V | 256 B | `EF 50 14` |
 | `W25Q80BL` | 1 MB | 3.3V | 256 B | `EF 40 14` |
 | `W25Q80BV` | 1 MB | 3.3V | 256 B | `EF 40 14` |
 | `W25Q80BV` | 1 MB | 3.3V | 256 B | `EF 40 14` |
+| `W25Q80BW_1.8V` | 1 MB | 1.8V | 256 B | `EF 50 14` |
 | `W25Q80DV` | 1 MB | 3.3V | 256 B | `EF 40 14` |
 | `W25Q80EW` | 1 MB | 1.8V | 256 B | `EF 60 14` |
 | `W25Q128BV` | 16 MB | 3.3V | 256 B | `EF 40 18` |
@@ -1087,13 +1352,18 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `W25Q256FV` | 32 MB | 3.3V | 256 B | `EF 40 19` |
 | `W25Q256FV` | 32 MB | 3.3V | 256 B | `EF 40 19` |
 | `W25Q256JV` | 32 MB | 3.3V | 256 B | `EF 40 19` |
+| `W25Q256JV-IM-JM` | 32 MB | 3.3V | 256 B | `EF 70 19` |
+| `W25Q256JV-IQ-JQ` | 32 MB | 3.3V | 256 B | `EF 40 19` |
 | `W25Q256JW` | 32 MB | 1.8V | 256 B | `EF 60 19` |
 | `W25Q257FV` | 32 MB | 3.3V | 256 B | `EF 40 19` |
 | `W25Q257JV` | 32 MB | 3.3V | 256 B | `EF 40 19` |
 | `W25Q512JV` | 64 MB | 3.3V | 256 B | `EF 70 20` |
 | `W25Q512JV-IQ/IN` | 64 MB | 3.3V | 256 B | `EF 40 20` |
+| `W25Q512NW_18` | 64 MB | 1.8V | 256 B | `EF 80 20` |
+| `W25R256JV` | 32 MB | 3.3V | 256 B | `EF 40 19` |
 | `W25X05` | 64 KB | 3.3V | 256 B | `EF 30 10` |
 | `W25X05CL` | 64 KB | 3.3V | 256 B | `EF 30 10` |
+| `W25X10` | 128 KB | 3.3V | 256 B | `EF 30 11` |
 | `W25X10AV` | 128 KB | 3.3V | 256 B | `EF 30 11` |
 | `W25X10BL` | 128 KB | 3.3V | 256 B | `EF 30 11` |
 | `W25X10BV` | 128 KB | 3.3V | 256 B | `EF 30 11` |
@@ -1105,6 +1375,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `W25X16AV` | 2 MB | 3.3V | 256 B | `EF 30 15` |
 | `W25X16BV` | 2 MB | 3.3V | 256 B | `EF 30 15` |
 | `W25X16V` | 2 MB | 3.3V | 256 B | `EF 30 15` |
+| `W25X20` | 256 KB | 3.3V | 256 B | `EF 30 12` |
 | `W25X20AL` | 256 KB | 3.3V | 256 B | `EF 30 12` |
 | `W25X20AV` | 256 KB | 3.3V | 256 B | `EF 30 12` |
 | `W25X20BL` | 256 KB | 3.3V | 256 B | `EF 30 12` |
@@ -1116,6 +1387,8 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `W25X32AV` | 4 MB | 3.3V | 256 B | `EF 30 16` |
 | `W25X32BV` | 4 MB | 3.3V | 256 B | `EF 30 16` |
 | `W25X32V` | 4 MB | 3.3V | 256 B | `EF 30 16` |
+| `W25X32VS` | 4 MB | 3.3V | 256 B | `EF 30 16` |
+| `W25X40` | 512 KB | 3.3V | 256 B | `EF 30 13` |
 | `W25X40AL` | 512 KB | 3.3V | 256 B | `EF 30 13` |
 | `W25X40AV` | 512 KB | 3.3V | 256 B | `EF 30 13` |
 | `W25X40BL` | 512 KB | 3.3V | 256 B | `EF 30 13` |
@@ -1126,6 +1399,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `W25X64` | 8 MB | 3.3V | 256 B | `EF 30 17` |
 | `W25X64BV` | 8 MB | 3.3V | 256 B | `EF 30 17` |
 | `W25X64V` | 8 MB | 3.3V | 256 B | `EF 30 17` |
+| `W25X80` | 1 MB | 3.3V | 256 B | `EF 30 14` |
 | `W25X80AL` | 1 MB | 3.3V | 256 B | `EF 30 14` |
 | `W25X80AV` | 1 MB | 3.3V | 256 B | `EF 30 14` |
 | `W25X80BV` | 1 MB | 3.3V | 256 B | `EF 30 14` |
@@ -1136,17 +1410,57 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
+| `XM25LU32C_1.8V` | 4 MB | 1.8V | 256 B | `20 50 16` |
+| `XM25LU64C_1.8V` | 8 MB | 1.8V | 256 B | `20 41 17` |
+| `XM25LU128C_1.8V` | 16 MB | 1.8V | 256 B | `20 41 18` |
+| `XM25QE16C` | 2 MB | 3.3V | 256 B | `20 40 15` |
+| `XM25QE32C` | 4 MB | 3.3V | 256 B | `20 40 16` |
+| `XM25QH10B` | 128 KB | 3.3V | 256 B | `20 40 11` |
+| `XM25QH16C` | 2 MB | 3.3V | 256 B | `20 40 15` |
+| `XM25QH20B` | 256 KB | 3.3V | 256 B | `20 40 12` |
+| `XM25QH32A` | 4 MB | 3.3V | 256 B | `20 70 16` |
+| `XM25QH32B` | 4 MB | 3.3V | 256 B | `20 40 16` |
+| `XM25QH32C` | 4 MB | 3.3V | 256 B | `20 40 16` |
 | `XM25QH32CH` | 4 MB | 3.3V | 256 B | `20 40 16` |
+| `XM25QH40B` | 512 KB | 3.3V | 256 B | `20 40 13` |
 | `XM25QH64A` | 8 MB | 3.3V | 256 B | `20 70 17` |
+| `XM25QH64C` | 8 MB | 3.3V | 256 B | `20 40 17` |
 | `XM25QH64CH` | 8 MB | 3.3V | 256 B | `20 40 17` |
+| `XM25QH80B` | 1 MB | 3.3V | 256 B | `20 40 14` |
 | `XM25QH80CH` | 1 MB | 3.3V | 256 B | `20 40 14` |
+| `XM25QH128A` | 16 MB | 3.3V | 256 B | `20 70 18` |
+| `XM25QH128C` | 16 MB | 3.3V | 256 B | `20 40 18` |
 | `XM25QH128CH` | 16 MB | 3.3V | 256 B | `20 40 18` |
 | `XM25QH256B` | 32 MB | 3.3V | 256 B | `20 60 19` |
 | `XM25QH256C` | 32 MB | 3.3V | 256 B | `20 40 19` |
+| `XM25QH512C` | 64 MB | 3.3V | 256 B | `20 40 20` |
+| `XM25QU16B_1.8V` | 2 MB | 1.8V | 256 B | `20 50 15` |
+| `XM25QU16C_1.8V` | 2 MB | 1.8V | 256 B | `20 50 15` |
 | `XM25QU32CH` | 4 MB | 1.8V | 256 B | `20 50 16` |
+| `XM25QU32C_1.8V` | 4 MB | 1.8V | 256 B | `20 50 16` |
+| `XM25QU41B_1.8V` | 512 KB | 1.8V | 256 B | `20 50 13` |
 | `XM25QU64CH` | 8 MB | 1.8V | 256 B | `20 41 17` |
+| `XM25QU64C_1.8V` | 8 MB | 1.8V | 256 B | `20 41 17` |
+| `XM25QU80B_1.8V` | 1 MB | 1.8V | 256 B | `20 50 14` |
 | `XM25QU128CH` | 16 MB | 1.8V | 256 B | `20 50 18` |
+| `XM25QU128C_1.8V` | 16 MB | 1.8V | 256 B | `20 41 18` |
 | `XM25QU256B` | 32 MB | 1.8V | 256 B | `20 70 19` |
+| `XM25QU256C_1.8V` | 32 MB | 1.8V | 256 B | `20 41 19` |
+| `XM25QU512C_1.8V` | 64 MB | 1.8V | 256 B | `20 41 20` |
+| `XM25QW16C` | 2 MB | 3.3V | 256 B | `20 42 15` |
+| `XM25QW32C` | 4 MB | 3.3V | 256 B | `20 42 16` |
+| `XM25QW64C` | 8 MB | 3.3V | 256 B | `20 42 17` |
+| `XM25QW128C` | 16 MB | 3.3V | 256 B | `20 42 18` |
+| `XM25QW256C` | 32 MB | 3.3V | 256 B | `20 42 19` |
+| `XM25QW512C` | 64 MB | 3.3V | 256 B | `20 42 20` |
+| `XM25RH64C` | 8 MB | 3.3V | 256 B | `20 40 17` |
+| `XM25RH128C` | 16 MB | 3.3V | 256 B | `20 40 18` |
+| `XM25RH256C` | 32 MB | 3.3V | 256 B | `20 40 19` |
+| `XM25RH512C` | 64 MB | 3.3V | 256 B | `20 40 20` |
+| `XM25RU64C_1.8V` | 8 MB | 1.8V | 256 B | `20 41 17` |
+| `XM25RU128C_1.8V` | 16 MB | 1.8V | 256 B | `20 41 18` |
+| `XM25RU256C_1.8V` | 32 MB | 1.8V | 256 B | `20 41 19` |
+| `XM25RU512C_1.8V` | 64 MB | 1.8V | 256 B | `20 41 20` |
 
 ## XTX
 
@@ -1160,6 +1474,7 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `XT25F16F` | 2 MB | 3.3V | 256 B | `0B 40 15` |
 | `XT25F32F` | 4 MB | 3.3V | 256 B | `0B 40 16` |
 | `XT25F64F` | 8 MB | 3.3V | 256 B | `0B 40 17` |
+| `XT25F128D_18` | 16 MB | 1.8V | 256 B | `0B 60 18` |
 | `XT25F128F` | 16 MB | 3.3V | 256 B | `0B 40 18` |
 | `XT25F256B` | 32 MB | 3.3V | 256 B | `0B 40 19` |
 | `XT25Q08D` | 1 MB | 1.8V | 256 B | `0B 60 14` |
@@ -1171,26 +1486,62 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `XT25Q128F` | 16 MB | 1.8V | 256 B | `0B 60 18` |
 | `XT25Q256F` | 32 MB | 1.8V | 256 B | `0B 60 19` |
 | `XT25Q512F` | 64 MB | 1.8V | 256 B | `0B 60 1A` |
+| `XT25W02E` | 256 KB | 1.8V | 256 B | `0B 60 12` |
 | `XT25W02ED` | 256 KB | 1.8V | 256 B | `0B 60 12` |
 | `XT25W02ES` | 256 KB | 1.8V | 256 B | `0B 60 12` |
 | `XT25W04D` | 512 KB | 1.8V | 256 B | `0B 60 13` |
 | `XT25W04E` | 512 KB | 1.8V | 256 B | `0B 60 13` |
+| `XT25W08F` | 1 MB | 3.3V | 256 B | `0B 65 14` |
+| `XT25W16F` | 2 MB | 3.3V | 256 B | `0B 65 15` |
+| `XT25W32F` | 4 MB | 3.3V | 256 B | `0B 65 16` |
+
+## YUCHUANG
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `YC25Q16` | 2 MB | 3.3V | 256 B | `D8 40 15` |
+| `YC25Q32` | 4 MB | 3.3V | 256 B | `D8 40 16` |
+| `YC25Q40` | 512 KB | 3.3V | 256 B | `D8 40 13` |
+| `YC25Q64` | 8 MB | 3.3V | 256 B | `D8 40 17` |
+| `YC25Q80` | 1 MB | 3.3V | 256 B | `D8 40 14` |
+| `YC25Q128` | 16 MB | 3.3V | 256 B | `D8 40 18` |
 
 ## ZBIT
 
 | Model | Capacity | Voltage | Page | JEDEC ID |
 |---|---:|---:|---:|---|
 | `ZB25D10` | 128 KB | 3.3V | 256 B | `5E 32 11` |
+| `ZB25D10A` | 128 KB | 3.3V | 256 B | `5E 32 11` |
 | `ZB25D16` | 2 MB | 3.3V | 256 B | `5E 40 15` |
 | `ZB25D20` | 256 KB | 3.3V | 256 B | `5E 32 12` |
+| `ZB25D20A` | 256 KB | 3.3V | 256 B | `5E 32 12` |
 | `ZB25D40` | 512 KB | 3.3V | 256 B | `5E 32 13` |
+| `ZB25D40B` | 512 KB | 3.3V | 256 B | `5E 32 13` |
 | `ZB25D80` | 1 MB | 3.3V | 256 B | `5E 32 14` |
+| `ZB25D80B` | 1 MB | 3.3V | 256 B | `5E 32 14` |
+| `ZB25LD10A_18` | 128 KB | 1.8V | 256 B | `5E 10 11` |
+| `ZB25LD20A_18` | 256 KB | 1.8V | 256 B | `5E 10 12` |
+| `ZB25LD40B_18` | 512 KB | 1.8V | 256 B | `5E 10 13` |
+| `ZB25LD80_18` | 1 MB | 1.8V | 256 B | `5E 10 14` |
+| `ZB25LQ16_18` | 2 MB | 1.8V | 256 B | `5E 50 15` |
+| `ZB25LQ32_18` | 4 MB | 1.8V | 256 B | `5E 50 16` |
+| `ZB25LQ64_18` | 8 MB | 1.8V | 256 B | `5E 50 17` |
+| `ZB25LQ128_18` | 16 MB | 1.8V | 256 B | `5E 50 18` |
+| `ZB25Q256A` | 32 MB | 3.3V | 256 B | `5E 40 19` |
+| `ZB25VQ16` | 2 MB | 3.3V | 256 B | `5E 40 15` |
 | `ZB25VQ16A` | 2 MB | 3.3V | 256 B | `5E 60 15` |
 | `ZB25VQ16C` | 2 MB | 3.3V | 256 B | `5E 40 15` |
+| `ZB25VQ20A` | 256 KB | 3.3V | 256 B | `5E 60 12` |
+| `ZB25VQ32` | 4 MB | 3.3V | 256 B | `5E 40 16` |
 | `ZB25VQ32B` | 4 MB | 3.3V | 256 B | `5E 40 16` |
 | `ZB25VQ32D` | 4 MB | 3.3V | 256 B | `5E 40 16` |
+| `ZB25VQ40A` | 512 KB | 3.3V | 256 B | `5E 60 13` |
+| `ZB25VQ64` | 8 MB | 3.3V | 256 B | `5E 40 17` |
 | `ZB25VQ64A` | 8 MB | 3.3V | 256 B | `5E 40 17` |
 | `ZB25VQ64B` | 8 MB | 3.3V | 256 B | `5E 40 17` |
+| `ZB25VQ80A` | 1 MB | 3.3V | 256 B | `5E 60 14` |
+| `ZB25VQ128` | 16 MB | 3.3V | 256 B | `5E 40 18` |
+| `ZB25WQ16A` | 2 MB | 3.3V | 256 B | `5E 34 15` |
 
 ## ZEMPRO
 
@@ -1202,3 +1553,21 @@ Total: **920 models** across **46 vendors** (plus generic JEDEC auto-fallback fo
 | `TS25L16P` | 2 MB | 3.3V | 256 B | `37 20 15` |
 | `TS25L020A` | 256 KB | 3.3V | 256 B | `37 30 12` |
 | `TS25L512A` | 64 KB | 3.3V | 256 B | `37 20 10` |
+
+## ZETTA
+
+| Model | Capacity | Voltage | Page | JEDEC ID |
+|---|---:|---:|---:|---|
+| `ZD25D20` | 256 KB | 3.3V | 256 B | `BA 20 12` |
+| `ZD25D40` | 512 KB | 3.3V | 256 B | `BA 20 13` |
+| `ZD25D80` | 1 MB | 3.3V | 256 B | `BA 20 14` |
+| `ZD25LQ64_18` | 8 MB | 1.8V | 256 B | `BA 43 17` |
+| `ZD25LQ128_18` | 16 MB | 1.8V | 256 B | `BA 42 18` |
+| `ZD25Q16B` | 2 MB | 3.3V | 256 B | `BA 60 15` |
+| `ZD25Q32C` | 4 MB | 3.3V | 256 B | `BA 60 16` |
+| `ZD25Q64B` | 8 MB | 3.3V | 256 B | `BA 32 17` |
+| `ZD25Q80C` | 1 MB | 3.3V | 256 B | `BA 60 14` |
+| `ZD25Q128C` | 16 MB | 3.3V | 256 B | `BA 40 18` |
+| `ZD25WD20B` | 256 KB | 3.3V | 256 B | `BA 60 12` |
+| `ZD25WD40B` | 512 KB | 3.3V | 256 B | `BA 60 13` |
+| `ZD25WQ80C` | 1 MB | 3.3V | 256 B | `BA 40 14` |

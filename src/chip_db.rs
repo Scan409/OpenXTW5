@@ -10,6 +10,8 @@ const TDES_KEY: [u8; 24] = [
     0xC3, 0x4A, 0x25, 0x38, 0xD6, 0x50, 0x23, 0x6F,
     0xBB, 0x51, 0x0F, 0x6A, 0x52, 0x4C, 0x69, 0xA7,
 ];
+/// Copy of the release `data/mdb.yg` (empty in source-only builds, see build.rs).
+static EMBEDDED_DB: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mdb.yg"));
 const HEADER_MAGIC: u32 = 0x55AA_AA55;
 const HEADER_SIZE: usize = 96; // 0x60 (verified from XTW-5.exe 0x43EE02)
 const RECORD_SIZE: usize = 96; // 0x60 (verified from XTW-5.exe 0x43F276)
@@ -193,6 +195,8 @@ impl ChipRecord {
         format!("{}@{}.bin", safe_name, cap)
     }
 
+    /// Placeholder for a JEDEC ID missing from the DB. The real voltage is unknown, so use the
+    /// lowest rail: 1.8V cannot damage a 3.3V chip, but 3.3V can destroy a 1.8V one.
     pub fn generic_25_from_jedec(jedec: [u8; 3]) -> Self {
         let cap: u32 = match jedec[2] {
             0x10..=0x19 => 1u32 << jedec[2], // 64 KB .. 32 MB
@@ -206,7 +210,7 @@ impl ChipRecord {
             &format!("SPI25_{:02X}{:02X}{:02X}", jedec[0], jedec[1], jedec[2]),
             cap,
             256,
-            3300,
+            1800,
             Some(jedec),
         )
         .unwrap()
@@ -272,7 +276,14 @@ impl ChipDb {
     }
 
     pub fn load(path: &Path) -> Result<Self, String> {
-        let raw = std::fs::read(path).map_err(|e| format!("Failed to read {:?}: {}", path, e))?;
+        Self::from_bytes(std::fs::read(path).map_err(|e| format!("Failed to read {:?}: {}", path, e))?)
+    }
+
+    pub fn load_embedded() -> Result<Self, String> {
+        Self::from_bytes(EMBEDDED_DB.to_vec())
+    }
+
+    fn from_bytes(raw: Vec<u8>) -> Result<Self, String> {
         if raw.len() < HEADER_SIZE || raw.len() % 8 != 0 {
             return Err("Invalid mdb.yg size".into());
         }
@@ -494,7 +505,13 @@ pub fn jedec_primary_vendors(manuf_id: u8) -> &'static [&'static str] {
     }
 }
 
-/// Choose the best matching chip for a detected JEDEC ID:
+/// True when chips sharing one JEDEC ID need different supply rails.
+pub fn has_mixed_voltage(matches: &[&ChipRecord]) -> bool {
+    matches.iter().any(|c| c.voltage_code() != matches[0].voltage_code())
+}
+
+/// Choose the best matching chip for a detected JEDEC ID
+/// (only 1.8V candidates when the ID is shared by 1.8V and higher-voltage chips):
 /// 1) Currently selected chip if its JEDEC matches AND (it is a primary vendor OR no primary vendor exists in matches)
 /// 2) First match belonging to the official JEDEC primary manufacturer
 /// 3) First match overall
@@ -506,6 +523,13 @@ pub fn pick_best_jedec_match<'a>(
     if matches.is_empty() {
         return None;
     }
+    let safe: Vec<&ChipRecord>;
+    let matches = if has_mixed_voltage(matches) && matches.iter().any(|c| c.voltage_code() == 1) {
+        safe = matches.iter().copied().filter(|c| c.voltage_code() == 1).collect();
+        &safe[..]
+    } else {
+        matches
+    };
     let primary = jedec_primary_vendors(jedec[0]);
     let is_primary = |c: &ChipRecord| primary.iter().any(|&v| c.manuf.eq_ignore_ascii_case(v));
     let any_primary = matches.iter().any(|c| is_primary(c));
@@ -593,6 +617,33 @@ mod tests {
         assert_eq!(loaded.chips[1].name, "W25Q256JV");
         assert_eq!(loaded.chips[1].p1, 0x04);
         assert_eq!(loaded.chips[1].jedec, Some([0xEF, 0x40, 0x19]));
+    }
+
+    #[test]
+    fn embedded_db_has_safe_voltages() {
+        if EMBEDDED_DB.is_empty() {
+            return; // source-only checkout without data/mdb.yg
+        }
+        let db = ChipDb::load_embedded().unwrap();
+        assert!(db.chips.len() >= 1241, "chip DB shrank to {} chips", db.chips.len());
+        let xm = db.chips.iter().find(|c| c.name == "XM25QU256C_1.8V").expect("XM25QU256C_1.8V missing");
+        assert_eq!((xm.capacity, xm.voltage_mv, xm.p1), (32 * 1024 * 1024, 1800, 0x04));
+        assert_eq!(xm.jedec, Some([0x20, 0x41, 0x19]));
+        for c in &db.chips {
+            if ["_1.8V", "_1.8", "_18"].iter().any(|s| c.name.ends_with(s)) {
+                assert_eq!(c.voltage_code(), 1, "{} must be 1.8V", c.name);
+            }
+        }
+    }
+
+    #[test]
+    fn unknown_or_ambiguous_voltage_defaults_to_1v8() {
+        assert_eq!(ChipRecord::generic_25_from_jedec([0x20, 0x41, 0x19]).voltage_code(), 1);
+        let id = [0x85, 0x60, 0x15];
+        let hi = ChipRecord::new_spi25("PUYA", "PY25Q16H", 2 << 20, 256, 3300, Some(id)).unwrap();
+        let lo = ChipRecord::new_spi25("PUYA", "P25Q16L", 2 << 20, 256, 1800, Some(id)).unwrap();
+        let best = pick_best_jedec_match(&[&hi, &lo], id, Some(&hi)).unwrap();
+        assert_eq!(best.name, "P25Q16L");
     }
 
     #[test]

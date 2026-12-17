@@ -70,7 +70,7 @@
 
 ## 지원 칩 목록
 
-배포본 `data/mdb.yg`에는 **46개 제조사 920종의 SPI25 NOR Flash** 모델이 자연 정렬 및 Bulk Erase/4바이트 주소 플래그 검증 상태로 포함되어 있습니다.
+배포본 `data/mdb.yg`에는 **54개 제조사 1,241종의 SPI25 NOR Flash** 모델이 자연 정렬 및 Bulk Erase/4바이트 주소 플래그 검증 상태로 포함되어 있습니다.
 
 전체 목록: **[지원 칩 목록 (`SUPPORTED_CHIPS.md`)](SUPPORTED_CHIPS.md)**
 

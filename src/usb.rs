@@ -618,7 +618,12 @@ mod hw_tests {
 
         let det = dev.detect_chip().expect("detect_chip failed");
         println!("Detected JEDEC: {:02X} {:02X} {:02X}", det.jedec[0], det.jedec[1], det.jedec[2]);
-        let chip = ChipRecord::generic_25_from_jedec(det.jedec);
+        let db = crate::chip_db::ChipDb::load_embedded().expect("embedded chip DB");
+        let matches: Vec<&ChipRecord> = db.chips.iter().filter(|c| c.jedec == Some(det.jedec)).collect();
+        let chip = crate::chip_db::pick_best_jedec_match(&matches, det.jedec, None)
+            .expect("test chip not in DB: voltage unknown")
+            .clone();
+        println!("DB match: {} {} ({})", chip.manuf, chip.name, chip.voltage_label());
 
         // 1. Erase chip
         dev.erase_chip(&chip, &cancel, |_, _| {}).expect("erase_chip failed");

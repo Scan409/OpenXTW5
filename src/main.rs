@@ -7,7 +7,7 @@ mod protocol;
 mod usb;
 
 use chip_db::{
-    parse_jedec_input, pick_best_jedec_match, rank_jedec_match_indices, ChipDb, ChipRecord,
+    has_mixed_voltage, parse_jedec_input, pick_best_jedec_match, rank_jedec_match_indices, ChipDb, ChipRecord,
 };
 use eframe::egui::{
     self, text::LayoutJob, Color32, FontData, FontDefinitions, FontFamily, FontId, Frame, Margin,
@@ -393,26 +393,19 @@ impl OpenXtw5App {
 
         let mut logs = Vec::new();
         let db_path = ChipDb::default_save_path();
-        let db = match ChipDb::find_default_path() {
-            Some(path) => match ChipDb::load(&path) {
-                Ok(d) => {
-                    logs.push(format!(
-                        "DB loaded: {} chips ({} SPI25, data/mdb.yg)",
-                        d.total_count(),
-                        d.chips.len()
-                    ));
-                    d
-                }
-                Err(e) => {
-                    logs.push(format!("[ERR] DB load error: {}", e));
-                    ChipDb::empty()
-                }
-            },
-            None => {
-                logs.push("[INFO] data/mdb.yg not found — use '+ Add' to create your chip DB".into());
+        let file_db = ChipDb::find_default_path().and_then(|path| {
+            ChipDb::load(&path)
+                .map_err(|e| logs.push(format!("[ERR] DB load error: {}", e)))
+                .ok()
+        });
+        let source = if file_db.is_some() { "data/mdb.yg" } else { "built-in" };
+        let db = file_db.unwrap_or_else(|| {
+            ChipDb::load_embedded().unwrap_or_else(|_| {
+                logs.push("[WARN] No chip DB found — use '+ Add' to create your chip DB".into());
                 ChipDb::empty()
-            }
-        };
+            })
+        });
+        logs.push(format!("DB loaded: {} chips ({} SPI25, {})", db.total_count(), db.chips.len(), source));
 
         let vendor_set: BTreeSet<String> = db.chips.iter().map(|c| c.manuf.clone()).collect();
         let vendors: Vec<String> = vendor_set.into_iter().collect();
@@ -506,6 +499,22 @@ impl OpenXtw5App {
             .or(self.generic_chip.as_ref())
     }
 
+    /// Chip for a hardware operation. Refuses chips missing from the DB: their voltage is unknown.
+    fn chip_for_operation(&mut self) -> Option<ChipRecord> {
+        if self.selected_chip_idx.is_none() && self.generic_chip.is_some() {
+            self.log(match self.lang {
+                Lang::Ko => "[ERR] DB에 없는 칩이라 동작 전압을 알 수 없어 중단했습니다. 데이터시트에서 전압을 확인한 뒤 '+ 추가'로 등록하세요.",
+                Lang::En => "[ERR] Stopped: this chip is not in the DB, so its voltage is unknown. Check the datasheet, then register it with '+ Add'.",
+            });
+            return None;
+        }
+        let chip = self.current_chip().cloned();
+        if chip.is_none() {
+            self.log("[ERR] Select or detect a chip first.");
+        }
+        chip
+    }
+
     fn rebuild_db_views(&mut self) {
         let vendor_set: BTreeSet<String> = self.db.chips.iter().map(|c| c.manuf.clone()).collect();
         self.vendors = vendor_set.into_iter().collect();
@@ -534,7 +543,7 @@ impl OpenXtw5App {
             name: String::new(),
             capacity: default_cap,
             page_size: 256,
-            voltage_mv: 3300,
+            voltage_mv: if self.generic_chip.is_some() { 1800 } else { 3300 },
             jedec_hex: default_jedec,
             error: None,
         });
@@ -936,11 +945,15 @@ impl OpenXtw5App {
                 let det = dev.detect_chip()?;
                 let matches: Vec<&ChipRecord> =
                     db_clone.iter().filter(|c| c.jedec == Some(det.jedec)).collect();
-                let has_1v8 = matches.iter().any(|c| c.voltage_code() == 1);
-                let has_3v3 = matches.iter().any(|c| c.voltage_code() == 0);
-                if has_1v8 && has_3v3 {
+                if matches.is_empty() {
                     let _ = tx.send(WorkerMsg::Log(format!(
-                        "[WARN] JEDEC {:02X} {:02X} {:02X} has both 1.8V and 3.3V variants — verify chip voltage before Write/Erase!",
+                        "[WARN] JEDEC {:02X} {:02X} {:02X} is not in the chip DB — voltage unknown, register it with '+ Add' first!",
+                        det.jedec[0], det.jedec[1], det.jedec[2]
+                    )));
+                }
+                if has_mixed_voltage(&matches) {
+                    let _ = tx.send(WorkerMsg::Log(format!(
+                        "[WARN] JEDEC {:02X} {:02X} {:02X} has both 1.8V and 3.3V variants (1.8V preselected) — verify chip voltage before Write/Erase!",
                         det.jedec[0], det.jedec[1], det.jedec[2]
                     )));
                 }
@@ -983,8 +996,7 @@ impl OpenXtw5App {
     }
 
     fn start_read(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.current_chip().cloned() else {
-            self.log("[ERR] Select or detect a chip first.");
+        let Some(chip) = self.chip_for_operation() else {
             return;
         };
         let speed = SPEEDS[self.selected_speed].1;
@@ -1034,8 +1046,7 @@ impl OpenXtw5App {
     }
 
     fn start_blank_check(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.current_chip().cloned() else {
-            self.log("[ERR] Select or detect a chip first.");
+        let Some(chip) = self.chip_for_operation() else {
             return;
         };
         let speed = SPEEDS[self.selected_speed].1;
@@ -1058,8 +1069,7 @@ impl OpenXtw5App {
     }
 
     fn request_destructive(&mut self, action: PendingAction, ctx: egui::Context) {
-        let Some(chip) = self.current_chip().cloned() else {
-            self.log("[ERR] Select or detect a chip first.");
+        let Some(chip) = self.chip_for_operation() else {
             return;
         };
         let ko = self.lang == Lang::Ko;
@@ -1118,8 +1128,7 @@ impl OpenXtw5App {
     }
 
     fn start_erase(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.current_chip().cloned() else {
-            self.log("[ERR] Select or detect a chip first.");
+        let Some(chip) = self.chip_for_operation() else {
             return;
         };
         let speed = SPEEDS[self.selected_speed].1;
@@ -1138,8 +1147,7 @@ impl OpenXtw5App {
     }
 
     fn start_write(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.current_chip().cloned() else {
-            self.log("[ERR] Select or detect a chip first.");
+        let Some(chip) = self.chip_for_operation() else {
             return;
         };
         if self.buffer.is_empty() {
@@ -1171,8 +1179,7 @@ impl OpenXtw5App {
     }
 
     fn start_verify(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.current_chip().cloned() else {
-            self.log("[ERR] Select or detect a chip first.");
+        let Some(chip) = self.chip_for_operation() else {
             return;
         };
         if self.buffer.is_empty() {
@@ -1219,8 +1226,7 @@ impl OpenXtw5App {
     }
 
     fn start_auto(&mut self, ctx: egui::Context) {
-        let Some(chip) = self.current_chip().cloned() else {
-            self.log("[ERR] Select or detect a chip first.");
+        let Some(chip) = self.chip_for_operation() else {
             return;
         };
         let opts = self.auto_opts;
@@ -2609,6 +2615,8 @@ fn setup_fonts(ctx: &egui::Context) {
             .entry(FontFamily::Proportional)
             .or_default()
             .insert(0, "malgun".into());
+        // Last-resort fallback so Korean log messages do not render as boxes
+        fonts.families.entry(FontFamily::Monospace).or_default().push("malgun".into());
     }
 
     if let Ok(bytes) = std::fs::read(font_dir.join("cour.ttf")) {

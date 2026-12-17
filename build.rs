@@ -2,9 +2,23 @@ use std::env;
 use std::path::PathBuf;
 use std::process::Command;
 
+/// Embed the release chip DB so the app never starts without voltage data.
+/// The DB is not in Git, so source-only checkouts build with an empty one.
+fn embed_chip_db() {
+    let src = "../data/mdb.yg";
+    println!("cargo:rerun-if-changed={src}");
+    let db = std::fs::read(src).unwrap_or_else(|_| {
+        println!("cargo:warning=../data/mdb.yg not found; building without an embedded chip DB");
+        Vec::new()
+    });
+    let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("mdb.yg");
+    std::fs::write(out, db).expect("write embedded chip DB");
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=assets/app.rc");
     println!("cargo:rerun-if-changed=assets/app.ico");
+    embed_chip_db();
 
     if env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
