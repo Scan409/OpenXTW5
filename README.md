@@ -49,7 +49,8 @@
 
 - **Device Status & SPI Speed**: Shows connection state, firmware/hardware version, serial number, and a **Reconnect** button. Change **SPI Speed** (`9 / 4.5 / 2.25 / 1.125 MHz`) live at any time — use `2.25` or `1.125 MHz` when using long SOP8 test clips.
 - **25 FLASH Chip Select**: Filter by vendor or search by model name, vendor, or JEDEC ID. Use **`+ Add`**, **`Edit`**, and **`Delete`** to manage entries directly in `data/mdb.yg` (auto-enables 4-byte addressing for `>= 32 MB`).
-- **Selected Chip Details**: Displays manufacturer, model, capacity, page size, operating voltage (`1.8V` / `3.3V` / `5.0V`), and JEDEC ID.
+- **Selected Chip Details**: Displays manufacturer, model, capacity, page size, operating voltage, and JEDEC ID.
+- **Voltage box**: Uses the DB value by default; pick `1.8V` / `3.3V` / `5.0V` by hand to override it. Raising the voltage above the DB value asks for confirmation, and the manual choice is cleared whenever the chip changes or **Detect** runs again. Chips not in the DB cannot be read, erased, or written until a voltage is picked.
 
 ### 3. Hex Viewer & Buffer Tools
 

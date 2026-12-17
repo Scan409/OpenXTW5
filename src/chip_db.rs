@@ -157,11 +157,7 @@ impl ChipRecord {
     }
 
     pub fn voltage_label(&self) -> &'static str {
-        match self.voltage_code() {
-            1 => "1.8V",
-            2 => "5.0V",
-            _ => "3.3V",
-        }
+        voltage_text(self.voltage_mv)
     }
 
     pub fn jedec_hex(&self) -> String {
@@ -214,6 +210,15 @@ impl ChipRecord {
             Some(jedec),
         )
         .unwrap()
+    }
+}
+
+/// Label of the supply rail used for `mv` (same thresholds as `voltage_code`).
+pub fn voltage_text(mv: u16) -> &'static str {
+    match mv {
+        1..=2200 => "1.8V",
+        4200.. => "5.0V",
+        _ => "3.3V",
     }
 }
 

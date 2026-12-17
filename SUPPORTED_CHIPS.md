@@ -1,6 +1,6 @@
 # OpenXTW5 Supported 25-Series SPI Flash Chips
 
-Total: **1241 models** across **54 vendors** (chips not listed here must be added with `+ Add` and the correct voltage before Read / Erase / Write).
+Total: **1241 models** across **54 vendors** (for chips not listed here, pick the voltage by hand or register them with `+ Add` before Read / Erase / Write).
 
 ## Summary by Vendor
 

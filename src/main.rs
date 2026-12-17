@@ -7,7 +7,7 @@ mod protocol;
 mod usb;
 
 use chip_db::{
-    has_mixed_voltage, parse_jedec_input, pick_best_jedec_match, rank_jedec_match_indices, ChipDb, ChipRecord,
+    has_mixed_voltage, parse_jedec_input, pick_best_jedec_match, rank_jedec_match_indices, voltage_text, ChipDb, ChipRecord,
 };
 use eframe::egui::{
     self, text::LayoutJob, Color32, FontData, FontDefinitions, FontFamily, FontId, Frame, Margin,
@@ -80,6 +80,7 @@ enum PendingAction {
     Erase,
     Write,
     Auto,
+    SetVoltage(u16),
 }
 
 struct DetectPickerState {
@@ -352,6 +353,9 @@ struct OpenXtw5App {
     last_filter_key: (String, String),
     selected_chip_idx: Option<usize>,
     generic_chip: Option<ChipRecord>,
+    /// Supply voltage (mV) picked by hand; dropped whenever the chip changes or is detected again.
+    voltage_override: Option<u16>,
+    voltage_key: String,
     last_detected_jedec: Option<[u8; 3]>,
     chip_editor: Option<ChipEditorState>,
     detect_picker: Option<DetectPickerState>,
@@ -436,6 +440,8 @@ impl OpenXtw5App {
             last_filter_key: (String::new(), String::new()),
             selected_chip_idx: default_idx,
             generic_chip: None,
+            voltage_override: None,
+            voltage_key: String::new(),
             last_detected_jedec: None,
             chip_editor: None,
             detect_picker: None,
@@ -499,20 +505,74 @@ impl OpenXtw5App {
             .or(self.generic_chip.as_ref())
     }
 
-    /// Chip for a hardware operation. Refuses chips missing from the DB: their voltage is unknown.
+    /// Forget a hand-picked voltage (and its open confirmation) once it belongs to another chip.
+    fn sync_voltage_override(&mut self) {
+        let key = self
+            .current_chip()
+            .map(|c| format!("{}|{}|{}|{:?}|{}", c.manuf, c.name, c.capacity, c.jedec, c.voltage_mv))
+            .unwrap_or_default();
+        if key != self.voltage_key {
+            self.voltage_key = key;
+            self.voltage_override = None;
+            if matches!(self.pending_confirm, Some((PendingAction::SetVoltage(_), _))) {
+                self.pending_confirm = None;
+            }
+        }
+    }
+
+    /// Voltages above the DB value (or any above 1.8V for an unlisted chip) need a confirmation.
+    fn request_voltage(&mut self, mv: u16) {
+        let Some(chip) = self.current_chip().cloned() else {
+            return;
+        };
+        if mv <= chip.voltage_mv {
+            self.set_voltage(mv);
+            return;
+        }
+        let v = voltage_text(mv);
+        let msg = match self.lang {
+            Lang::Ko => format!(
+                "{} {}에 {}를 인가합니다.\n칩의 정격 전압이 이보다 낮으면 칩이 손상될 수 있습니다.\n데이터시트에서 전압을 확인하셨습니까?",
+                chip.manuf, chip.name, v
+            ),
+            Lang::En => format!(
+                "{} will be applied to {} {}.\nThis can destroy the chip if it is rated for a lower voltage.\nHave you checked the datasheet?",
+                v, chip.manuf, chip.name
+            ),
+        };
+        self.pending_confirm = Some((PendingAction::SetVoltage(mv), msg));
+    }
+
+    fn set_voltage(&mut self, mv: u16) {
+        let Some(chip) = self.current_chip().cloned() else {
+            return;
+        };
+        let is_db_value = self.selected_chip_idx.is_some() && mv == chip.voltage_mv;
+        self.voltage_override = if is_db_value { None } else { Some(mv) };
+        let tag = if is_db_value { "[OK]" } else { "[WARN]" };
+        let origin = if is_db_value { "DB" } else { "manual" };
+        self.log(format!("{} Voltage for {} {}: {} ({})", tag, chip.manuf, chip.name, voltage_text(mv), origin));
+    }
+
+    /// Chip for a hardware operation, with the hand-picked voltage applied.
+    /// Refuses chips missing from the DB until a voltage is picked: theirs is unknown.
     fn chip_for_operation(&mut self) -> Option<ChipRecord> {
-        if self.selected_chip_idx.is_none() && self.generic_chip.is_some() {
+        self.sync_voltage_override();
+        if self.selected_chip_idx.is_none() && self.generic_chip.is_some() && self.voltage_override.is_none() {
             self.log(match self.lang {
-                Lang::Ko => "[ERR] DB에 없는 칩이라 동작 전압을 알 수 없어 중단했습니다. 데이터시트에서 전압을 확인한 뒤 '+ 추가'로 등록하세요.",
-                Lang::En => "[ERR] Stopped: this chip is not in the DB, so its voltage is unknown. Check the datasheet, then register it with '+ Add'.",
+                Lang::Ko => "[ERR] DB에 없는 칩이라 동작 전압을 알 수 없어 중단했습니다. 데이터시트에서 전압을 확인한 뒤 전압을 선택하거나 '+ 추가'로 등록하세요.",
+                Lang::En => "[ERR] Stopped: this chip is not in the DB, so its voltage is unknown. Check the datasheet, then pick the voltage or register it with '+ Add'.",
             });
             return None;
         }
-        let chip = self.current_chip().cloned();
-        if chip.is_none() {
+        let Some(mut chip) = self.current_chip().cloned() else {
             self.log("[ERR] Select or detect a chip first.");
+            return None;
+        };
+        if let Some(mv) = self.voltage_override {
+            chip.voltage_mv = mv;
         }
-        chip
+        Some(chip)
     }
 
     fn rebuild_db_views(&mut self) {
@@ -947,7 +1007,7 @@ impl OpenXtw5App {
                     db_clone.iter().filter(|c| c.jedec == Some(det.jedec)).collect();
                 if matches.is_empty() {
                     let _ = tx.send(WorkerMsg::Log(format!(
-                        "[WARN] JEDEC {:02X} {:02X} {:02X} is not in the chip DB — voltage unknown, register it with '+ Add' first!",
+                        "[WARN] JEDEC {:02X} {:02X} {:02X} is not in the chip DB — voltage unknown, pick it by hand or register the chip with '+ Add' first!",
                         det.jedec[0], det.jedec[1], det.jedec[2]
                     )));
                 }
@@ -986,7 +1046,7 @@ impl OpenXtw5App {
                     det.jedec[1],
                     det.jedec[2],
                     chip.capacity_label(),
-                    chip.voltage_label()
+                    if matches.is_empty() { "voltage unknown" } else { chip.voltage_label() }
                 );
                 let _ = tx.send(WorkerMsg::Detected(chip, det.jedec));
                 Ok(msg)
@@ -1074,6 +1134,7 @@ impl OpenXtw5App {
         };
         let ko = self.lang == Lang::Ko;
         let msg = match action {
+            PendingAction::SetVoltage(_) => return,
             PendingAction::Erase => {
                 if ko {
                     format!("{} {} ({}) 칩 전체를 지우시겠습니까?", chip.manuf, chip.name, chip.capacity_label())
@@ -1119,6 +1180,7 @@ impl OpenXtw5App {
                         PendingAction::Write => self.start_write(ctx),
                         PendingAction::Auto => self.start_auto(ctx),
                         PendingAction::Erase => self.start_erase(ctx),
+                        PendingAction::SetVoltage(_) => {}
                     }
                     return;
                 }
@@ -1352,6 +1414,7 @@ impl OpenXtw5App {
                     WorkerMsg::Log(s) => pending_logs.push(s),
                     WorkerMsg::Detected(chip, jedec) => {
                         self.last_detected_jedec = Some(jedec);
+                        self.voltage_key.clear(); // may be another physical chip: drop the manual voltage
                         if let Some(idx) = self.db.chips.iter().position(|c| {
                             c.manuf == chip.manuf
                                 && c.name == chip.name
@@ -1481,6 +1544,7 @@ impl eframe::App for OpenXtw5App {
             apply_visuals(ctx, is_dark);
         }
         self.poll_worker();
+        self.sync_voltage_override();
         self.poll_usb_presence();
         self.refresh_filter_if_needed();
 
@@ -1944,13 +2008,42 @@ impl eframe::App for OpenXtw5App {
                                 ui.strong(&c.name);
                                 ui.end_row();
                                 ui.label(RichText::new(t.capacity).color(th.muted));
-                                ui.label(c.capacity_label());
-                                ui.end_row();
-                                ui.label(RichText::new(t.page_size).color(th.muted));
-                                ui.label(format!("{} B", c.page_size));
+                                ui.label(format!("{}  ({} {} B)", c.capacity_label(), t.page_size, c.page_size));
                                 ui.end_row();
                                 ui.label(RichText::new(t.voltage).color(th.muted));
-                                ui.label(c.voltage_label());
+                                let in_db = self.selected_chip_idx.is_some();
+                                let text = match self.voltage_override {
+                                    Some(mv) => RichText::new(format!("{} ({})", voltage_text(mv), t.manual))
+                                        .strong()
+                                        .color(if mv > c.voltage_mv { th.err_col } else { Color32::from_rgb(230, 145, 20) }),
+                                    None if in_db => RichText::new(format!("{} (DB)", c.voltage_label())),
+                                    None => RichText::new(t.pick_voltage).strong().color(th.err_col),
+                                };
+                                let mut picked = None;
+                                ui.add_enabled_ui(!self.busy, |ui| {
+                                    egui::ComboBox::from_id_salt("chip_voltage")
+                                        .width(130.0)
+                                        .selected_text(text)
+                                        .show_ui(ui, |ui| {
+                                            for (_, mv) in VOLTAGES {
+                                                // Reuse the exact DB value (e.g. 1.3V parts run on the 1.8V rail)
+                                                let is_db = in_db && voltage_text(*mv) == c.voltage_label();
+                                                let mv = if is_db { c.voltage_mv } else { *mv };
+                                                let selected = self.voltage_override.map_or(is_db, |o| o == mv);
+                                                let label = if is_db {
+                                                    format!("{} (DB)", c.voltage_label())
+                                                } else {
+                                                    voltage_text(mv).to_string()
+                                                };
+                                                if ui.selectable_label(selected, label).clicked() {
+                                                    picked = Some(mv);
+                                                }
+                                            }
+                                        });
+                                });
+                                if let Some(mv) = picked {
+                                    self.request_voltage(mv);
+                                }
                                 ui.end_row();
                                 ui.label(RichText::new(t.jedec_id).color(th.muted));
                                 ui.label(RichText::new(c.jedec_hex()).font(FontId::monospace(12.5)));
@@ -2365,6 +2458,7 @@ impl eframe::App for OpenXtw5App {
                     PendingAction::Erase => self.start_erase(ctx.clone()),
                     PendingAction::Write => self.start_write(ctx.clone()),
                     PendingAction::Auto => self.start_auto(ctx.clone()),
+                    PendingAction::SetVoltage(mv) => self.set_voltage(mv),
                 }
             } else if do_cancel {
                 self.pending_confirm = None;
