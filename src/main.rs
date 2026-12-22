@@ -594,6 +594,13 @@ impl OpenXtw5App {
             self.log("[ERR] Select or detect a chip first.");
             return None;
         };
+        if chip.capacity == 0 {
+            self.log(match self.lang {
+                Lang::Ko => "[ERR] 칩 용량을 알 수 없어 중단했습니다. 데이터시트에서 용량과 전압을 확인한 뒤 '+ 추가'로 등록하세요.",
+                Lang::En => "[ERR] Stopped: the chip capacity is unknown. Check capacity and voltage in the datasheet, then register the chip with '+ Add'.",
+            });
+            return None;
+        }
         if let Some(mv) = self.voltage_override {
             chip.voltage_mv = mv;
         }
@@ -1041,6 +1048,12 @@ impl OpenXtw5App {
                 let chip = pick_best_jedec_match(&matches, det.jedec, cur_sel.as_ref())
                     .cloned()
                     .unwrap_or_else(|| ChipRecord::generic_25_from_jedec(det.jedec));
+                if matches.is_empty() && chip.capacity > 0 {
+                    let _ = tx.send(WorkerMsg::Log(format!(
+                        "[WARN] Capacity {} is only estimated from the ID — check the datasheet.",
+                        chip.capacity_label()
+                    )));
+                }
                 let _ = dev.set_chip_params(&chip);
                 if matches.len() > 1 {
                     let others: Vec<String> = matches

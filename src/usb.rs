@@ -325,7 +325,7 @@ impl Xtw5Device {
         self.set_chip_params(chip)?;
         let _ = self.set_work_state(1);
 
-        let res = (|| -> Result<(), String> {
+        let res = (|| -> Result<bool, String> {
             let mut used_c7_fallback = false;
             let start_erase = || -> Result<bool, String> {
                 let _ = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0xFF])?;
@@ -368,7 +368,7 @@ impl Xtw5Device {
                     }
                     let suffix = if used_c7_fallback { " [0xC7]" } else { "" };
                     on_progress(1.0, format!("Erase complete{} ({:.1}s)", suffix, elapsed));
-                    return Ok(());
+                    return Ok(polls == 1);
                 }
                 if elapsed > 600.0 {
                     return Err("Chip erase timeout (>600s)".into());
@@ -378,7 +378,17 @@ impl Xtw5Device {
         })();
 
         let _ = self.set_work_state(if res.is_ok() { 0 } else { 3 });
-        res
+        // Idle at the very first poll: either a tiny fast chip or one that ignored the erase (write-protected)
+        if res? {
+            let data = self.read_chip(chip, cancel, |p, s| on_progress(p, format!("Checking erase: {}", s)))?;
+            if let Some(i) = data.iter().position(|&b| b != 0xFF) {
+                return Err(format!(
+                    "Erase FAILED: the chip ignored the erase command (0x{:02X} at 0x{:08X}) — check write protection",
+                    data[i], i
+                ));
+            }
+        }
+        Ok(())
     }
 
     /// 25-series High-Speed Read: Op34 (4KB chunks) + Raw Bulk IN with zero-alloc buffer and chunk retry.

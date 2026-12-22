@@ -168,7 +168,9 @@ impl ChipRecord {
     }
 
     pub fn capacity_label(&self) -> String {
-        if self.capacity >= 1024 * 1024 {
+        if self.capacity == 0 {
+            "unknown size".to_string()
+        } else if self.capacity >= 1024 * 1024 {
             format!("{} MB", self.capacity / (1024 * 1024))
         } else if self.capacity >= 1024 {
             format!("{} KB", self.capacity / 1024)
@@ -193,23 +195,27 @@ impl ChipRecord {
 
     /// Placeholder for a JEDEC ID missing from the DB. The real voltage is unknown, so use the
     /// lowest rail: 1.8V cannot damage a 3.3V chip, but 3.3V can destroy a 1.8V one.
+    /// Capacity is 0 (unknown) when the ID does not follow a known size code.
     pub fn generic_25_from_jedec(jedec: [u8; 3]) -> Self {
         let cap: u32 = match jedec[2] {
-            0x10..=0x19 => 1u32 << jedec[2], // 64 KB .. 32 MB
+            0x10..=0x1C => 1u32 << jedec[2],          // 64 KB .. 256 MB
+            0x30..=0x3C => 1u32 << (jedec[2] - 0x20), // same sizes, second series
             0x20 => 64 * 1024 * 1024,        // 512 Mbit (standard Micron/Winbond/MXIC)
             0x21 => 128 * 1024 * 1024,       // 1 Gbit
             0x22 => 256 * 1024 * 1024,       // 2 Gbit
-            _ => 16 * 1024 * 1024,
+            _ => 0,
         };
-        Self::new_spi25(
+        let mut rec = Self::new_spi25(
             "UNKNOWN",
             &format!("SPI25_{:02X}{:02X}{:02X}", jedec[0], jedec[1], jedec[2]),
-            cap,
+            cap.max(512),
             256,
             1800,
             Some(jedec),
         )
-        .unwrap()
+        .unwrap();
+        rec.capacity = cap;
+        rec
     }
 }
 
@@ -656,6 +662,11 @@ mod tests {
         let c64 = ChipRecord::generic_25_from_jedec([0xEF, 0x40, 0x20]);
         assert_eq!(c64.capacity, 64 * 1024 * 1024);
         assert_eq!(c64.p1, 0x04);
+        for (code, mb) in [(0x1A, 64), (0x1C, 256), (0x36, 4), (0x3A, 64)] {
+            let c = ChipRecord::generic_25_from_jedec([0xC2, 0x20, code]);
+            assert_eq!(c.capacity, mb << 20, "size code {code:02X}");
+        }
+        assert_eq!(ChipRecord::generic_25_from_jedec([0xC2, 0x20, 0x7E]).capacity, 0); // unknown, never guessed
     }
 
     #[test]
