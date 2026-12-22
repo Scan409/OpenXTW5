@@ -51,6 +51,7 @@
 - **25 FLASH Chip Select**: Filter by vendor or search by model name, vendor, or JEDEC ID. Use **`+ Add`**, **`Edit`**, and **`Delete`** to manage entries directly in `data/mdb.yg` (auto-enables 4-byte addressing for `>= 32 MB`).
 - **Selected Chip Details**: Displays manufacturer, model, capacity, page size, operating voltage, and JEDEC ID.
 - **Voltage box**: Uses the DB value by default; pick `1.8V` / `3.3V` by hand to override it. Raising the voltage above the DB value asks for confirmation, and the manual choice is cleared whenever the chip changes or **Detect** runs again. Chips not in the DB cannot be read, erased, or written until a voltage is picked.
+- **Mounted chip check**: Every operation first reads the mounted chip's JEDEC ID and stops if it is not the selected chip. No chip is selected at startup. Some 1.8V and 3.3V chips share one ID, so check the marking on the chip as well.
 
 ### 3. Hex Viewer & Buffer Tools
 

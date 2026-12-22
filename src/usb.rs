@@ -625,6 +625,14 @@ mod hw_tests {
             .clone();
         println!("DB match: {} {} ({})", chip.manuf, chip.name, chip.voltage_label());
 
+        // Never erase someone's data: go on only if the chip is blank or holds this test's own pattern
+        let old = dev.read_chip(&chip, &cancel, |_, _| {}).expect("read before erase failed");
+        let blank = |d: &[u8]| d.iter().all(|&b| b == 0xFF);
+        assert!(
+            blank(&old) || (crc32_ieee(&old[..16384]) == 0x41BD_4DCA && blank(&old[16384..])),
+            "STOPPED before erase: the mounted chip holds data that is not from this test"
+        );
+
         // 1. Erase chip
         dev.erase_chip(&chip, &cancel, |_, _| {}).expect("erase_chip failed");
         // 2. Verify first 16KB is blank (0xFF)

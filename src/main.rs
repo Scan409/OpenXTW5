@@ -329,6 +329,39 @@ fn next_usb_action(
     }
 }
 
+/// Stop before any voltage is applied when the mounted chip is not the selected one.
+fn check_chip_id(chip: &ChipRecord, mounted: [u8; 3], lang: Lang) -> Result<(), String> {
+    if chip.jedec.map_or(true, |id| id == mounted) {
+        return Ok(());
+    }
+    let m = format!("{:02X} {:02X} {:02X}", mounted[0], mounted[1], mounted[2]);
+    Err(match lang {
+        Lang::Ko => format!(
+            "중단: 장착된 칩({})이 선택한 {} {}({})과 다릅니다. 칩 감지를 다시 실행하세요.",
+            m, chip.manuf, chip.name, chip.jedec_hex()
+        ),
+        Lang::En => format!(
+            "Stopped: the mounted chip ({}) is not the selected {} {} ({}). Run Detect again.",
+            m, chip.manuf, chip.name, chip.jedec_hex()
+        ),
+    })
+}
+
+/// Open the programmer for a hardware operation on `chip`.
+fn open_for_chip(chip: &ChipRecord, speed: u8, lang: Lang, tx: &mpsc::Sender<WorkerMsg>) -> Result<Xtw5Device, String> {
+    let dev = Xtw5Device::open()?;
+    let _ = dev.set_spi_speed(speed);
+    if chip.jedec.is_some() {
+        check_chip_id(chip, dev.detect_chip()?.jedec, lang)?;
+    } else {
+        let _ = tx.send(WorkerMsg::Log(match lang {
+            Lang::Ko => "[WARN] 선택한 칩에 JEDEC ID가 없어 장착된 칩과 같은지 확인하지 못했습니다.".into(),
+            Lang::En => "[WARN] The selected chip has no JEDEC ID, so the mounted chip was not checked.".into(),
+        }));
+    }
+    Ok(dev)
+}
+
 enum UpdateState {
     Idle,
     Checking,
@@ -415,12 +448,6 @@ impl OpenXtw5App {
         let vendors: Vec<String> = vendor_set.into_iter().collect();
         let filtered_indices: Vec<usize> = (0..db.chips.len()).collect();
 
-        let default_idx = db
-            .chips
-            .iter()
-            .position(|c| c.name == "MX25L12873F")
-            .or_else(|| if db.chips.is_empty() { None } else { Some(0) });
-
         let init_buf = vec![0xFF; 4096];
         let init_crc32 = crc32_ieee(&init_buf);
         let (usb_tx, usb_rx) = mpsc::channel();
@@ -438,7 +465,7 @@ impl OpenXtw5App {
             selected_vendor: String::new(),
             search_query: String::new(),
             last_filter_key: (String::new(), String::new()),
-            selected_chip_idx: default_idx,
+            selected_chip_idx: None,
             generic_chip: None,
             voltage_override: None,
             voltage_key: String::new(),
@@ -505,7 +532,7 @@ impl OpenXtw5App {
             .or(self.generic_chip.as_ref())
     }
 
-    /// Forget a hand-picked voltage (and its open confirmation) once it belongs to another chip.
+    /// Forget a hand-picked voltage and any open confirmation once they belong to another chip.
     fn sync_voltage_override(&mut self) {
         let key = self
             .current_chip()
@@ -514,9 +541,7 @@ impl OpenXtw5App {
         if key != self.voltage_key {
             self.voltage_key = key;
             self.voltage_override = None;
-            if matches!(self.pending_confirm, Some((PendingAction::SetVoltage(_), _))) {
-                self.pending_confirm = None;
-            }
+            self.pending_confirm = None;
         }
     }
 
@@ -752,11 +777,7 @@ impl OpenXtw5App {
         }
         self.detect_picker = None;
         self.chip_editor = None;
-        self.selected_chip_idx = if self.db.chips.is_empty() {
-            None
-        } else {
-            Some(idx.min(self.db.chips.len() - 1))
-        };
+        self.selected_chip_idx = None; // never fall through to a neighbour with another voltage
         self.rebuild_db_views();
         self.log(format!(
             "[OK] Deleted from DB: {} {} ({})",
@@ -1060,11 +1081,11 @@ impl OpenXtw5App {
             return;
         };
         let speed = SPEEDS[self.selected_speed].1;
+        let lang = self.lang;
         let verify_x2 = self.safe_read_x2;
         self.spawn_task(ctx.clone(), move |tx, cancel| {
             let res = (|| -> Result<String, String> {
-                let dev = Xtw5Device::open()?;
-                let _ = dev.set_spi_speed(speed);
+                let dev = open_for_chip(&chip, speed, lang, &tx)?;
                 if verify_x2 {
                     let _ = tx.send(WorkerMsg::Log("[Safe Read] Pass 1/2 reading...".into()));
                     let pass1 = dev.read_chip(&chip, &cancel, |p, s| {
@@ -1110,10 +1131,10 @@ impl OpenXtw5App {
             return;
         };
         let speed = SPEEDS[self.selected_speed].1;
+        let lang = self.lang;
         self.spawn_task(ctx.clone(), move |tx, cancel| {
             let res = (|| -> Result<String, String> {
-                let dev = Xtw5Device::open()?;
-                let _ = dev.set_spi_speed(speed);
+                let dev = open_for_chip(&chip, speed, lang, &tx)?;
                 let data = dev.read_chip(&chip, &cancel, |p, s| {
                     let _ = tx.send(WorkerMsg::Progress(p, format!("Blank: {}", s)));
                     ctx.request_repaint();
@@ -1133,19 +1154,19 @@ impl OpenXtw5App {
             return;
         };
         let ko = self.lang == Lang::Ko;
+        let needs_buf =
+            matches!(action, PendingAction::Write) || self.auto_opts.write || self.auto_opts.verify;
+        let auto_erase_only = matches!(action, PendingAction::Auto) && self.auto_opts.erase && !needs_buf;
         let msg = match action {
             PendingAction::SetVoltage(_) => return,
-            PendingAction::Erase => {
+            _ if auto_erase_only || matches!(action, PendingAction::Erase) => {
                 if ko {
                     format!("{} {} ({}) 칩 전체를 지우시겠습니까?", chip.manuf, chip.name, chip.capacity_label())
                 } else {
                     format!("Erase entire chip {} {} ({})?", chip.manuf, chip.name, chip.capacity_label())
                 }
             }
-            PendingAction::Write | PendingAction::Auto => {
-                let needs_buf = matches!(action, PendingAction::Write)
-                    || self.auto_opts.write
-                    || self.auto_opts.verify;
+            _ => {
                 if needs_buf && !self.buffer_loaded {
                     if ko {
                         "파일을 열거나 칩을 읽지 않은 기본 빈 버퍼(4 KB 0xFF) 상태입니다.\n정말 그대로 진행하시겠습니까?".into()
@@ -1194,10 +1215,10 @@ impl OpenXtw5App {
             return;
         };
         let speed = SPEEDS[self.selected_speed].1;
+        let lang = self.lang;
         self.spawn_task(ctx.clone(), move |tx, cancel| {
             let res = (|| -> Result<String, String> {
-                let dev = Xtw5Device::open()?;
-                let _ = dev.set_spi_speed(speed);
+                let dev = open_for_chip(&chip, speed, lang, &tx)?;
                 dev.erase_chip(&chip, &cancel, |p, s| {
                     let _ = tx.send(WorkerMsg::Progress(p, s));
                     ctx.request_repaint();
@@ -1226,10 +1247,10 @@ impl OpenXtw5App {
         }
         let data = self.buffer.clone();
         let speed = SPEEDS[self.selected_speed].1;
+        let lang = self.lang;
         self.spawn_task(ctx.clone(), move |tx, cancel| {
             let res = (|| -> Result<String, String> {
-                let dev = Xtw5Device::open()?;
-                let _ = dev.set_spi_speed(speed);
+                let dev = open_for_chip(&chip, speed, lang, &tx)?;
                 let (written, _) = dev.write_chip(&chip, &data, false, &cancel, |p, s| {
                     let _ = tx.send(WorkerMsg::Progress(p, format!("Write: {}", s)));
                     ctx.request_repaint();
@@ -1258,10 +1279,10 @@ impl OpenXtw5App {
         }
         let expected = self.buffer.clone();
         let speed = SPEEDS[self.selected_speed].1;
+        let lang = self.lang;
         self.spawn_task(ctx.clone(), move |tx, cancel| {
             let res = (|| -> Result<String, String> {
-                let dev = Xtw5Device::open()?;
-                let _ = dev.set_spi_speed(speed);
+                let dev = open_for_chip(&chip, speed, lang, &tx)?;
                 let actual = dev.read_range(&chip, expected.len(), &cancel, |p, s| {
                     let _ = tx.send(WorkerMsg::Progress(p, format!("Verify: {}", s)));
                     ctx.request_repaint();
@@ -1312,11 +1333,11 @@ impl OpenXtw5App {
         }
         let expected = self.buffer.clone();
         let speed = SPEEDS[self.selected_speed].1;
+        let lang = self.lang;
 
         self.spawn_task(ctx.clone(), move |tx, cancel| {
             let res = (|| -> Result<String, String> {
-                let dev = Xtw5Device::open()?;
-                let _ = dev.set_spi_speed(speed);
+                let dev = open_for_chip(&chip, speed, lang, &tx)?;
 
                 let step_weight = 1.0 / (total_steps as f32);
                 let mut cur_step = 0u8;
@@ -1432,17 +1453,14 @@ impl OpenXtw5App {
                         self.search_query.clear();
 
                         let candidates = rank_jedec_match_indices(&self.db.chips, jedec);
-                        if candidates.len() > 1 {
-                            let picked = self
+                        self.detect_picker = (candidates.len() > 1).then(|| DetectPickerState {
+                            jedec,
+                            picked: self
                                 .selected_chip_idx
                                 .filter(|idx| candidates.contains(idx))
-                                .unwrap_or(candidates[0]);
-                            self.detect_picker = Some(DetectPickerState {
-                                jedec,
-                                candidates,
-                                picked,
-                            });
-                        }
+                                .unwrap_or(candidates[0]),
+                            candidates,
+                        });
                     }
                     WorkerMsg::ReadDone(data) => {
                         let mut sum: u32 = 0;
@@ -1548,8 +1566,14 @@ impl eframe::App for OpenXtw5App {
         self.poll_usb_presence();
         self.refresh_filter_if_needed();
 
+        // Lock everything behind an open dialog: its chip, options and buffer must not change
+        let dialog_open = self.pending_confirm.is_some()
+            || self.confirm_delete
+            || self.chip_editor.is_some()
+            || self.detect_picker.is_some();
+
         // Drag-and-drop ROM/BIOS file loading (.bin / .rom / .cap)
-        if !self.busy {
+        if !self.busy && !dialog_open {
             let dropped: Vec<PathBuf> = ctx.input(|i| {
                 i.raw
                     .dropped_files
@@ -1574,6 +1598,9 @@ impl eframe::App for OpenXtw5App {
                     .inner_margin(Margin::symmetric(12.0, 8.0)),
             )
             .show(ctx, |ui| {
+                if dialog_open {
+                    ui.disable();
+                }
                 // Row 1: Graphical Icon Buttons + Theme/Lang toggles
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 6.0;
@@ -1823,6 +1850,9 @@ impl eframe::App for OpenXtw5App {
             .frame(Frame::none().fill(th.bg).inner_margin(Margin::same(10.0)))
             .show(ctx, |ui| {
                 ui.set_max_width(292.0);
+                if dialog_open {
+                    ui.disable();
+                }
                 // Card 1: Device Status
                 th.card().show(ui, |ui| {
                     ui.horizontal(|ui| {
@@ -2848,6 +2878,16 @@ mod tests {
                 assert_eq!(parsed_mode, mode);
                 assert!(parsed_lang == lang);
             }
+        }
+    }
+
+    #[test]
+    fn test_chip_id_mismatch_stops() {
+        let chip = |id| ChipRecord::new_spi25("MXIC", "TEST", 1 << 24, 256, 3300, id).unwrap();
+        for lang in [Lang::Ko, Lang::En] {
+            assert!(check_chip_id(&chip(Some([0xC2, 0x20, 0x18])), [0xC2, 0x20, 0x18], lang).is_ok());
+            assert!(check_chip_id(&chip(Some([0xC2, 0x20, 0x18])), [0x20, 0x41, 0x19], lang).is_err());
+            assert!(check_chip_id(&chip(None), [0x20, 0x41, 0x19], lang).is_ok());
         }
     }
 
