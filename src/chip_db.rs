@@ -581,6 +581,16 @@ pub fn rank_jedec_match_indices(chips: &[ChipRecord], jedec: [u8; 3]) -> Vec<usi
     prim_idx
 }
 
+/// Default voltage for registering a detected chip: 1.8V unless every listed chip with this ID runs higher.
+pub fn default_voltage_for_jedec(chips: &[ChipRecord], jedec: [u8; 3]) -> u16 {
+    let matches = rank_jedec_match_indices(chips, jedec);
+    if matches.is_empty() || matches.iter().any(|&i| chips[i].voltage_code() == 1) {
+        1800
+    } else {
+        3300
+    }
+}
+
 pub fn parse_jedec_input(s: &str) -> Result<Option<[u8; 3]>, String> {
     let hex: String = s.chars().filter(|c| c.is_ascii_hexdigit()).collect();
     if hex.is_empty() {
@@ -655,6 +665,16 @@ mod tests {
         let lo = ChipRecord::new_spi25("PUYA", "P25Q16L", 2 << 20, 256, 1800, Some(id)).unwrap();
         let best = pick_best_jedec_match(&[&hi, &lo], id, Some(&hi)).unwrap();
         assert_eq!(best.name, "P25Q16L");
+    }
+
+    #[test]
+    fn detected_chip_default_voltage() {
+        let id = [0x85, 0x60, 0x15];
+        let hi = ChipRecord::new_spi25("PUYA", "PY25Q16H", 2 << 20, 256, 3300, Some(id)).unwrap();
+        let lo = ChipRecord::new_spi25("PUYA", "P25Q16L", 2 << 20, 256, 1800, Some(id)).unwrap();
+        assert_eq!(default_voltage_for_jedec(&[hi.clone()], id), 3300);
+        assert_eq!(default_voltage_for_jedec(&[hi.clone(), lo], id), 1800); // shared ID: lowest rail
+        assert_eq!(default_voltage_for_jedec(&[hi], [0xEF, 0x60, 0x19]), 1800); // unlisted
     }
 
     #[test]

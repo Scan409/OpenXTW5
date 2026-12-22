@@ -7,7 +7,7 @@ mod protocol;
 mod usb;
 
 use chip_db::{
-    has_mixed_voltage, parse_jedec_input, pick_best_jedec_match, rank_jedec_match_indices, voltage_text, ChipDb, ChipRecord,
+    default_voltage_for_jedec, has_mixed_voltage, parse_jedec_input, pick_best_jedec_match, rank_jedec_match_indices, voltage_text, ChipDb, ChipRecord,
 };
 use eframe::egui::{
     self, text::LayoutJob, Color32, FontData, FontDefinitions, FontFamily, FontId, Frame, Margin,
@@ -81,6 +81,7 @@ enum PendingAction {
     Write,
     Auto,
     SetVoltage(u16),
+    Quit,
 }
 
 struct DetectPickerState {
@@ -398,6 +399,8 @@ struct OpenXtw5App {
     update_rx: Option<mpsc::Receiver<Result<String, String>>>,
     confirm_delete: bool,
     pending_confirm: Option<(PendingAction, String)>,
+    /// Quit was confirmed during an operation: close as soon as the worker has stopped.
+    close_when_idle: bool,
     selected_speed: usize,
 
     dev_info: Option<DeviceInfo>,
@@ -478,6 +481,7 @@ impl OpenXtw5App {
             update_rx: None,
             confirm_delete: false,
             pending_confirm: None,
+            close_when_idle: false,
             selected_speed: 0, // 9 MHz default
             dev_info: None,
             usb_rx,
@@ -635,7 +639,9 @@ impl OpenXtw5App {
             name: String::new(),
             capacity: default_cap,
             page_size: 256,
-            voltage_mv: if self.generic_chip.is_some() { 1800 } else { 3300 },
+            voltage_mv: self
+                .last_detected_jedec
+                .map_or(3300, |j| default_voltage_for_jedec(&self.db.chips, j)),
             jedec_hex: default_jedec,
             error: None,
         });
@@ -1171,7 +1177,7 @@ impl OpenXtw5App {
             matches!(action, PendingAction::Write) || self.auto_opts.write || self.auto_opts.verify;
         let auto_erase_only = matches!(action, PendingAction::Auto) && self.auto_opts.erase && !needs_buf;
         let msg = match action {
-            PendingAction::SetVoltage(_) => return,
+            PendingAction::SetVoltage(_) | PendingAction::Quit => return,
             _ if auto_erase_only || matches!(action, PendingAction::Erase) => {
                 if ko {
                     format!("{} {} ({}) 칩 전체를 지우시겠습니까?", chip.manuf, chip.name, chip.capacity_label())
@@ -1214,7 +1220,7 @@ impl OpenXtw5App {
                         PendingAction::Write => self.start_write(ctx),
                         PendingAction::Auto => self.start_auto(ctx),
                         PendingAction::Erase => self.start_erase(ctx),
-                        PendingAction::SetVoltage(_) => {}
+                        PendingAction::SetVoltage(_) | PendingAction::Quit => {}
                     }
                     return;
                 }
@@ -1578,6 +1584,23 @@ impl eframe::App for OpenXtw5App {
         self.sync_voltage_override();
         self.poll_usb_presence();
         self.refresh_filter_if_needed();
+
+        // Closing the window mid-operation would kill the worker and leave the chip half written
+        if self.close_when_idle {
+            if !self.busy {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        } else if self.busy && ctx.input(|i| i.viewport().close_requested()) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            self.pending_confirm = Some((
+                PendingAction::Quit,
+                match self.lang {
+                    Lang::Ko => "작업이 진행 중입니다.\n지우기나 쓰기 도중에 종료하면 칩 내용이 불완전하게 남습니다.\n작업을 중지하고 종료하시겠습니까?",
+                    Lang::En => "An operation is still running.\nQuitting during an erase or write leaves the chip incomplete.\nStop the operation and quit?",
+                }
+                .to_string(),
+            ));
+        }
 
         // Lock everything behind an open dialog: its chip, options and buffer must not change
         let dialog_open = self.pending_confirm.is_some()
@@ -2502,6 +2525,11 @@ impl eframe::App for OpenXtw5App {
                     PendingAction::Write => self.start_write(ctx.clone()),
                     PendingAction::Auto => self.start_auto(ctx.clone()),
                     PendingAction::SetVoltage(mv) => self.set_voltage(mv),
+                    PendingAction::Quit => {
+                        self.cancel_flag.store(true, Ordering::Relaxed);
+                        self.close_when_idle = true;
+                        ctx.request_repaint();
+                    }
                 }
             } else if do_cancel {
                 self.pending_confirm = None;
