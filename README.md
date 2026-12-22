@@ -39,7 +39,7 @@
 | **Detect** | Reads the chip's JEDEC ID, prioritizes primary manufacturers, and opens a **Compatible IC Picker** when multiple models match |
 | **Read / Blank** | Reads the full chip to the buffer (or verifies all `0xFF` bytes) |
 | **Erase / Write / Verify** | Erases chip, writes buffer (`Verify` reads only the needed range for partial buffers), with safety prompts before destructive actions |
-| **Auto / Stop** | Runs checked steps in sequence (`Erase`, `Blank`, `Write`, `Verify`, `Skip 0xFF (Fast)`), or safely cancels a running job |
+| **Auto / Stop** | Runs checked steps in sequence (`Erase`, `Blank`, `Write`, `Verify`, `Skip 0xFF (Fast)`), or safely cancels a running job (a chip erase cannot be interrupted, so Stop waits until the chip has finished) |
 | **Read x2 Verify (SOP8)** | Reads the chip twice and cross-checks byte-for-byte before accepting the dump (for noisy SOP8 clips) |
 | **Dark/Light · 한국어\|English** | Instant theme and UI language switching |
 

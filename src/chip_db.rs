@@ -114,12 +114,12 @@ impl ChipRecord {
     fn sync_raw(&mut self) {
         self.raw[0..16].fill(0);
         let nb = self.name.as_bytes();
-        let nlen = nb.len().min(15);
+        let nlen = nb.len().min(16); // some shipped records fill all 16 bytes
         self.raw[0..nlen].copy_from_slice(&nb[..nlen]);
 
         self.raw[16..32].fill(0);
         let mb = self.manuf.as_bytes();
-        let mlen = mb.len().min(15);
+        let mlen = mb.len().min(16);
         self.raw[16..16 + mlen].copy_from_slice(&mb[..mlen]);
 
         self.raw[32..36].copy_from_slice(&self.capacity.to_le_bytes());
@@ -655,6 +655,20 @@ mod tests {
                 assert_eq!(c.voltage_code(), 1, "{} must be 1.8V", c.name);
             }
         }
+    }
+
+    #[test]
+    fn saving_keeps_full_16_char_names() {
+        if EMBEDDED_DB.is_empty() {
+            return; // source-only checkout without data/mdb.yg
+        }
+        let db = ChipDb::load_embedded().unwrap();
+        let mut long = 0;
+        for c in &db.chips {
+            assert_eq!(parse_ascii(&c.to_raw()[0..16]), c.name);
+            long += (c.name.len() == 16) as u32;
+        }
+        assert!(long >= 2);
     }
 
     #[test]

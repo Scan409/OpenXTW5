@@ -1501,12 +1501,6 @@ impl OpenXtw5App {
                                 pending_logs.push(format!("[OK] {}", m));
                             }
                             Err(e) => {
-                                if e.contains("not found")
-                                    || e.contains("WritePipe")
-                                    || e.contains("ReadPipe")
-                                {
-                                    self.dev_info = None;
-                                }
                                 self.progress_text = e.clone();
                                 pending_logs.push(format!("[ERR] {}", e));
                             }

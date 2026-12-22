@@ -131,31 +131,48 @@ impl Xtw5Device {
                 }
             }
 
-            let timeout = DEFAULT_TIMEOUT_MS;
-            for pipe in [pipe_in, pipe_out] {
-                WinUsb_SetPipePolicy(
-                    h_winusb,
-                    pipe,
-                    PIPE_TRANSFER_TIMEOUT,
-                    std::mem::size_of::<u32>() as u32,
-                    &timeout as *const u32 as *const _,
-                );
-            }
-            WinUsb_FlushPipe(h_winusb, pipe_in);
-
-            Ok(Self {
+            let dev = Self {
                 file_handle: h_file,
                 winusb_handle: h_winusb,
                 pipe_out,
                 pipe_in,
-            })
+            };
+            dev.set_timeout(pipe_in, DEFAULT_TIMEOUT_MS);
+            dev.set_timeout(pipe_out, DEFAULT_TIMEOUT_MS);
+            WinUsb_FlushPipe(h_winusb, pipe_in);
+            Ok(dev)
         }
     }
 
-    fn flush_in(&self) {
+    fn set_timeout(&self, pipe: u8, ms: u32) {
         unsafe {
-            WinUsb_FlushPipe(self.winusb_handle, self.pipe_in);
+            WinUsb_SetPipePolicy(
+                self.winusb_handle,
+                pipe,
+                PIPE_TRANSFER_TIMEOUT,
+                std::mem::size_of::<u32>() as u32,
+                &ms as *const u32 as *const _,
+            );
         }
+    }
+
+    /// After a failed exchange: throw away its late reply so it cannot be taken for the next one.
+    /// The device answers in order, so the reply to a new speed query (code 0x38) means nothing older is on its way.
+    fn resync(&self) -> Result<(), String> {
+        let mut junk = [0u8; 4096];
+        for _ in 0..2 {
+            self.set_timeout(self.pipe_in, 100);
+            let start = Instant::now();
+            while start.elapsed().as_secs() < 2 && self.read_raw(&mut junk).is_ok() {}
+            self.set_timeout(self.pipe_in, DEFAULT_TIMEOUT_MS);
+            self.write_raw(&build_packet(op::SET_SPI_SPEED, &[0x0A]))?;
+            while let Ok(n) = self.read_raw(&mut junk) {
+                if matches!(parse_packet(&junk[..n]), Ok((0x38, _))) {
+                    return Ok(());
+                }
+            }
+        }
+        Err("XTW-5 stopped responding (reconnect the USB cable)".into())
     }
 
     fn find_device_path() -> Option<String> {
@@ -252,9 +269,13 @@ impl Xtw5Device {
         self.write_raw(&tx)?;
         thread::sleep(Duration::from_millis(1));
         let mut rx = [0u8; 512];
-        let n = self.read_raw(&mut rx)?;
-        let (_, resp_payload) = parse_packet(&rx[..n])?;
-        Ok(resp_payload.to_vec())
+        let res = self
+            .read_raw(&mut rx)
+            .and_then(|n| parse_packet(&rx[..n]).map(|(_, p)| p.to_vec()));
+        if res.is_err() {
+            let _ = self.resync();
+        }
+        res
     }
 
     pub fn get_info(&self) -> Result<DeviceInfo, String> {
@@ -262,7 +283,9 @@ impl Xtw5Device {
             let end = b.iter().position(|&x| x == 0).unwrap_or(b.len());
             String::from_utf8_lossy(&b[..end]).trim().to_string()
         };
-        let name = parse_str(self.transceive(op::DEV_INFO, &[])?);
+        // The first try can meet data left over from a program that quit mid-read; transceive clears it
+        let name = self.transceive(op::DEV_INFO, &[]).or_else(|_| self.transceive(op::DEV_INFO, &[]))?;
+        let name = parse_str(name);
         let hw_version = parse_str(self.transceive(op::HW_VERSION, &[])?);
         let serial = parse_str(self.transceive(op::DEV_SERIAL, &[])?);
         Ok(DeviceInfo { name, hw_version, serial })
@@ -323,7 +346,7 @@ impl Xtw5Device {
         F: FnMut(f32, String),
     {
         self.set_chip_params(chip)?;
-        let _ = self.set_work_state(1);
+        self.set_work_state(1)?;
 
         let res = (|| -> Result<bool, String> {
             let mut used_c7_fallback = false;
@@ -341,14 +364,20 @@ impl Xtw5Device {
             let mut start = Instant::now();
             let mut polls = 0u32;
             loop {
-                if cancel.load(Ordering::Relaxed) {
-                    return Err("Cancelled by user".into());
-                }
                 thread::sleep(Duration::from_millis(150));
                 let p = self.transceive(op::CHIP_ERASE, &[0, chip.chip_type, 0x01])?;
                 polls += 1;
                 let elapsed = start.elapsed().as_secs_f32();
+                // A running chip erase cannot be aborted (measured: it runs to the end), so Stop has to wait for it
+                let cancelled = cancel.load(Ordering::Relaxed);
                 if !p.is_empty() && p[0] == 0x55 {
+                    if cancelled {
+                        return Err(if polls == 1 {
+                            "Cancelled by user".into()
+                        } else {
+                            "Cancelled by user, but a chip erase cannot be interrupted: the whole chip was erased".into()
+                        });
+                    }
                     if !used_c7_fallback
                         && polls == 1
                         && start_was_idle
@@ -373,7 +402,8 @@ impl Xtw5Device {
                 if elapsed > 600.0 {
                     return Err("Chip erase timeout (>600s)".into());
                 }
-                on_progress((elapsed / 35.0).min(0.95), format!("Erasing... ({:.1}s)", elapsed));
+                let note = if cancelled { " - cannot be interrupted, waiting for the chip to finish" } else { "" };
+                on_progress((elapsed / 35.0).min(0.95), format!("Erasing... ({:.1}s){}", elapsed, note));
             }
         })();
 
@@ -411,7 +441,7 @@ impl Xtw5Device {
         F: FnMut(f32, String),
     {
         self.set_chip_params(chip)?;
-        let _ = self.set_work_state(1);
+        self.set_work_state(1)?;
 
         let total = len.min(chip.capacity as usize);
         if total == 0 {
@@ -457,8 +487,7 @@ impl Xtw5Device {
                         Ok(()) => break,
                         Err(_e) if attempt < MAX_CHUNK_RETRIES => {
                             attempt += 1;
-                            self.flush_in();
-                            thread::sleep(Duration::from_millis(5));
+                            self.resync()?;
                         }
                         Err(e) => return Err(e),
                     }
@@ -506,7 +535,7 @@ impl Xtw5Device {
             ));
         }
         self.set_chip_params(chip)?;
-        let _ = self.set_work_state(1);
+        self.set_work_state(1)?;
 
         let total = data.len();
         let start = Instant::now();
@@ -566,8 +595,7 @@ impl Xtw5Device {
                             Ok(()) => break,
                             Err(_e) if attempt < MAX_CHUNK_RETRIES => {
                                 attempt += 1;
-                                self.flush_in();
-                                thread::sleep(Duration::from_millis(5));
+                                self.resync()?;
                             }
                             Err(e) => return Err(e),
                         }
@@ -596,8 +624,8 @@ impl Xtw5Device {
             dummy_hdr[6..10].copy_from_slice(&16u32.to_be_bytes());
             dummy_hdr[10..12].copy_from_slice(&16u16.to_be_bytes());
             write_packet_into(&mut tx_buf, op::READ_MEM, &dummy_hdr);
-            if self.write_raw(&tx_buf).is_ok() {
-                let _ = self.read_raw(&mut rx_buf[..16]);
+            if self.write_raw(&tx_buf).is_ok() && self.read_raw(&mut rx_buf[..16]).is_err() {
+                self.resync()?;
             }
             Ok(())
         })();
